@@ -28,6 +28,10 @@
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
     gtag('config', 'AW-18553406259');
+    // GA4：Terry 開帳戶後將下面 ID 填入（G-XXXXXXXXXX），填好即自動追蹤
+    var GA4_MEASUREMENT_ID = "";
+    if (GA4_MEASUREMENT_ID) { gtag('config', GA4_MEASUREMENT_ID); gtag('event', 'landing_view'); }
+    document.addEventListener('click', function(e){ var a=e.target.closest('a.btn-primary'); if(a && GA4_MEASUREMENT_ID){ gtag('event','cta_click'); } });
   </script>
 
   <script type="application/ld+json">
@@ -327,7 +331,7 @@
       </div>
       <div class="faq-item">
         <p class="faq-q">3. 已經係 VIP 會員點樣直接入去睇？</p>
-        <p class="faq-a">你可以直接前往 <a href="https://ai-masterlotto.streamlit.app/?vip=true" target="_blank" rel="noopener noreferrer">VIP 互動頁面入口</a> 檢視完整內容。</p>
+        <p class="faq-a">前往 <a href="https://ai-masterlotto.streamlit.app/" target="_blank" rel="noopener noreferrer">互動系統</a>，喺「VIP 尊貴會員專區」輸入付款電郵驗證，查核到有效訂閱即可解鎖。</p>
       </div>
     </section>
 
@@ -341,8 +345,15 @@
       </div>
     </section>
 
+    <section class="card">
+      <h2>條款・退款・私隱</h2>
+      <p>本網站提供號碼排陣同歷史數據參考，屬娛樂資訊，<strong>不保證中獎</strong>，投注決定同風險由用戶自行承擔。VIP 為按月訂閱（HK$48/月），可隨時取消（用付款電郵登入 Stripe 顧客管理中心，或電郵聯絡我哋），取消後可用至當期完結；已開始嘅訂閱期一般不設退款，重覆扣款等異常請聯絡跟進。出生日期只用於即時生成排陣，唔會儲存或出售；付款電郵只用於驗證訂閱狀態。</p>
+      <p>聯絡電郵：<a href="mailto:lotto.admin.hk@gmail.com">lotto.admin.hk@gmail.com</a></p>
+      <p><strong>18 歲以下人士不得投注。請理性投注，量力而為。</strong></p>
+    </section>
+
     <footer>
-      © 2026 aimasterlotto.com · 僅供數據參考與娛樂，請理性投注。
+      © 2026 MASTER LOTTO AI · 僅供數據參考與娛樂，不保證中獎，請理性投注。
     </footer>
   </main>
 </body>
