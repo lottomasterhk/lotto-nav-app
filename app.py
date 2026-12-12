@@ -28,31 +28,55 @@ def ga4_event(event_name):
       gtag('event', '{event_name}');
     </script>""", height=0)
 
-@st.cache_data(ttl=600, show_spinner=False)
-def check_stripe_subscription(email):
-    """查 Stripe 該電郵有冇 active/trialing 訂閱。回傳 (狀態, 訊息)"""
+def _stripe_error_label(resp):
+    """由 Stripe 錯誤回應抽錯誤類別（唔含 key 或內部細節），方便 debug。"""
     try:
-        secret = st.secrets["STRIPE_SECRET_KEY"]
+        err = resp.json().get("error", {})
+        label = err.get("code") or err.get("type") or "unknown_error"
+    except Exception:
+        label = "unknown_error"
+    return f"{label} (HTTP {resp.status_code})"
+
+def check_stripe_subscription(email):
+    """查 Stripe 該電郵有冇 active/trialing 訂閱。回傳 (狀態, 訊息)。
+    狀態：active / not_found / not_configured / error。
+    唔用 cache，避免錯誤結果被 cache 住 10 分鐘。"""
+    try:
+        secret = str(st.secrets["STRIPE_SECRET_KEY"]).strip().strip('"').strip("'").strip()
     except Exception:
         return ("not_configured", "VIP 驗證系統設定中，請聯絡管理員：" + CONTACT_EMAIL)
+    if not secret:
+        return ("not_configured", "VIP 驗證系統設定中，請聯絡管理員：" + CONTACT_EMAIL)
+    if secret.startswith("pk_"):
+        return ("error", "驗證設定錯誤（publishable_key）：管理員誤用咗公開金鑰，請聯絡：" + CONTACT_EMAIL)
+    if not (secret.startswith("sk_") or secret.startswith("rk_")):
+        return ("error", "驗證設定錯誤（invalid_key_format）：金鑰格式唔正確，請聯絡：" + CONTACT_EMAIL)
+    headers = {"Authorization": f"Bearer {secret}"}
     try:
         r = requests.get("https://api.stripe.com/v1/customers",
                          params={"email": email, "limit": 5},
-                         auth=(secret, ""), timeout=15)
+                         headers=headers, timeout=15)
         if r.status_code != 200:
-            return ("error", "驗證暫時未能完成，請稍後再試或聯絡：" + CONTACT_EMAIL)
-        for cust in r.json().get("data", []):
+            return ("error", f"驗證暫時未能完成（{_stripe_error_label(r)}），請稍後再試或聯絡：" + CONTACT_EMAIL)
+        customers = r.json().get("data", [])
+        if not customers:
+            return ("not_found", "搵唔到呢個電郵嘅有效 VIP 訂閱。請確認係付款時用嘅電郵，或先升級 VIP。")
+        for cust in customers:
             r2 = requests.get("https://api.stripe.com/v1/subscriptions",
                               params={"customer": cust["id"], "status": "all", "limit": 10},
-                              auth=(secret, ""), timeout=15)
+                              headers=headers, timeout=15)
             if r2.status_code != 200:
-                continue
+                return ("error", f"驗證暫時未能完成（{_stripe_error_label(r2)}），請稍後再試或聯絡：" + CONTACT_EMAIL)
             for sub in r2.json().get("data", []):
                 if sub.get("status") in ("active", "trialing"):
                     return ("active", "驗證成功")
         return ("not_found", "搵唔到呢個電郵嘅有效 VIP 訂閱。請確認係付款時用嘅電郵，或先升級 VIP。")
+    except requests.exceptions.Timeout:
+        return ("error", "驗證暫時未能完成（timeout），請稍後再試或聯絡：" + CONTACT_EMAIL)
+    except requests.exceptions.RequestException:
+        return ("error", "驗證暫時未能完成（network_error），請稍後再試或聯絡：" + CONTACT_EMAIL)
     except Exception:
-        return ("error", "驗證暫時未能完成，請稍後再試或聯絡：" + CONTACT_EMAIL)
+        return ("error", "驗證暫時未能完成（unexpected_error），請稍後再試或聯絡：" + CONTACT_EMAIL)
 
 # ==========================================
 # 1. 頁面基本設定與 SEO / Favicon / Google Tag 注入
