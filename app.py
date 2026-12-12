@@ -5,6 +5,54 @@ import pandas as pd
 import os
 import json
 from datetime import date, timedelta
+import requests
+
+# ===== 設定常數（Terry 之後填）=====
+GA4_MEASUREMENT_ID = ""  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
+STRIPE_PAYMENT_LINK = "https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00"
+STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal 後填連結
+CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認
+BRAND_NAME = "MASTER LOTTO AI"
+
+def ga4_event(event_name):
+    """注入 GA4 事件；未填 ID 時唔做任何事。"""
+    if not GA4_MEASUREMENT_ID:
+        return
+    components.html(f"""
+    <script async src="https://www.googletagmanager.com/gtag/js?id={GA4_MEASUREMENT_ID}"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){{dataLayer.push(arguments);}}
+      gtag('js', new Date());
+      gtag('config', '{GA4_MEASUREMENT_ID}');
+      gtag('event', '{event_name}');
+    </script>""", height=0)
+
+@st.cache_data(ttl=600, show_spinner=False)
+def check_stripe_subscription(email):
+    """查 Stripe 該電郵有冇 active/trialing 訂閱。回傳 (狀態, 訊息)"""
+    try:
+        secret = st.secrets["STRIPE_SECRET_KEY"]
+    except Exception:
+        return ("not_configured", "VIP 驗證系統設定中，請聯絡管理員：" + CONTACT_EMAIL)
+    try:
+        r = requests.get("https://api.stripe.com/v1/customers",
+                         params={"email": email, "limit": 5},
+                         auth=(secret, ""), timeout=15)
+        if r.status_code != 200:
+            return ("error", "驗證暫時未能完成，請稍後再試或聯絡：" + CONTACT_EMAIL)
+        for cust in r.json().get("data", []):
+            r2 = requests.get("https://api.stripe.com/v1/subscriptions",
+                              params={"customer": cust["id"], "status": "all", "limit": 10},
+                              auth=(secret, ""), timeout=15)
+            if r2.status_code != 200:
+                continue
+            for sub in r2.json().get("data", []):
+                if sub.get("status") in ("active", "trialing"):
+                    return ("active", "驗證成功")
+        return ("not_found", "搵唔到呢個電郵嘅有效 VIP 訂閱。請確認係付款時用嘅電郵，或先升級 VIP。")
+    except Exception:
+        return ("error", "驗證暫時未能完成，請稍後再試或聯絡：" + CONTACT_EMAIL)
 
 # ==========================================
 # 1. 頁面基本設定與 SEO / Favicon / Google Tag 注入
@@ -25,7 +73,7 @@ st.markdown("""
 
 <!-- Open Graph / Social Media Sharing Tags (Facebook, WhatsApp 預覽優化) -->
 <meta property="og:title" content="六合彩金多寶 17 注全號覆蓋排陣 | AI 生命密碼與歷史回測">
-<meta property="og:description" content="17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 剔除過往相同組合！自動幫你分佈計數，免費先睇 10 注，VIP 解鎖其餘 7 條隨時中頭獎注項。">
+<meta property="og:description" content="17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 剔除過往相同組合！自動幫你分佈計數，免費先睇 10 注，VIP 解鎖其餘 7 注。">
 <meta property="og:type" content="website">
 
 <!-- Structured Data (JSON-LD) 幫助 Google 蜘蛛更易理解網站結構 -->
@@ -227,12 +275,12 @@ div.stInfo p, div.stInfo span {
 </style>
 """, unsafe_allow_html=True)
 
-# 🔒 正式上線邏輯：透過 Stripe 付款成功帶回的 ?vip=true 自動解鎖
-query_params = st.query_params
-if "vip" in query_params and query_params["vip"] == "true":
-    st.session_state.is_vip = True
-else:
+# 🔒 VIP 解鎖：只經電郵驗證（查 Stripe 訂閱狀態），URL 參數唔再解鎖
+if "is_vip" not in st.session_state:
     st.session_state.is_vip = False
+if not st.session_state.get("_ga4_app_open_sent"):
+    ga4_event("app_open")
+    st.session_state._ga4_app_open_sent = True
 
 
 def load_historical_draws(csv_path="hkjc_marksix_results.csv"):
@@ -316,7 +364,7 @@ def build_copy_text(visible_bets, bday_value, target_date, is_vip_user):
         nums_str = ", ".join(f"{n:02d}" for n in nums)
         lines.append(f"第{i:02d}注（$10）：{nums_str}")
     if not is_vip_user:
-        lines.append("（免費版顯示頭 10 注；其餘 7 條隨時中頭獎注項升級 VIP 即可解鎖）")
+        lines.append("（免費版顯示頭 10 注；其餘 7 注升級 VIP 即可解鎖）")
     return "\n".join(lines)
 
 
@@ -433,15 +481,15 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
         <div class="locked-bet-card">
             <h4 style="color: #c05621; margin-top: 0;">🔒 仲有最後 7 注（第 11–17 注・高段字頭＋全盤補位區）未解鎖！</h4>
             <p style="font-size: 15px; line-height: 1.65; margin-bottom: 0;">
-                <strong>呢 7 注隨時都中頭獎！</strong>唔好睇少尾段關鍵分佈，好多時候決定中大獎嘅號碼就喺呢幾注入面。立即升級成為 <strong>VIP 尊貴會員（僅需 HK$48/月）</strong>，即刻一次過拎齊全部 17 注，再加埋「心水號碼歷史回測機」同「每日幸運導航」，期期有系統跟住買！
+                <strong>呢 7 注係成個排陣嘅尾段分佈。</strong>齊 17 注先至完整覆蓋 1–49 號。立即升級成為 <strong>VIP 尊貴會員（僅需 HK$48/月）</strong>，即刻一次過拎齊全部 17 注，再加埋「心水號碼歷史回測機」同「每日幸運導航」，期期有系統跟住買！
             </p>
         </div>
         """, unsafe_allow_html=True)
 
         st.markdown("""
         <div style="text-align: center; margin: 16px 0 24px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" style="font-size: 18px; padding: 14px 28px;">
-                💎 立即升級 VIP（HK$48/月）解鎖其餘 7 條隨時中頭獎注項
+            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 18px; padding: 14px 28px;">
+                💎 立即升級 VIP（HK$48/月）解鎖其餘 7 注
             </a>
         </div>
         """, unsafe_allow_html=True)
@@ -455,10 +503,10 @@ with col_logo2:
     st.image("company_logo.png", use_container_width=True)
 
 st.markdown('<div class="main-title">🔮 六合彩金多寶・17 注全號覆蓋排陣</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-title">17 注全號覆蓋排陣 ＋ 個人【生命密碼】分析 ＋ 歷史回測，自動幫你分佈計數，助您精準掌握幸運號碼</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-title">17 注全號覆蓋排陣 ＋ 個人【生命密碼】分析 ＋ 歷史回測，自動幫你分佈計數，幫您有系統咁分佈號碼</div>', unsafe_allow_html=True)
 st.markdown("""
 <div class="hero-badge-box">
-    <strong>🏆 迎接六合彩金多寶！唔使再頭痛 17 注點樣分佈！</strong>系統自動按 <strong>低／中／高段字頭</strong> 排好 <strong>17 注（共 $170，涵蓋 1–49 號）</strong>，結合<strong>個人生命密碼</strong>及<strong>剔除過往相同組合</strong>，免費先睇 10 注，<strong>VIP（HK$48/月）</strong>解鎖其餘 7 條隨時中頭獎注項！
+    <strong>🏆 迎接六合彩金多寶！唔使再頭痛 17 注點樣分佈！</strong>系統自動按 <strong>低／中／高段字頭</strong> 排好 <strong>17 注（共 $170，涵蓋 1–49 號）</strong>，結合<strong>個人生命密碼</strong>及<strong>剔除過往相同組合</strong>，免費先睇 10 注，<strong>VIP（HK$48/月）</strong>解鎖其餘 7 注！
 </div>
 """, unsafe_allow_html=True)
 
@@ -470,7 +518,7 @@ with tab1:
     st.markdown("""
     <div class="section-card">
         <h3>🍀 您的個人化生命密碼（免費體驗）</h3>
-        <p><strong>⚠️ 重要提醒</strong>：買六合彩絕對不能盲目亂買！如果隨便亂買「盲門死角」號碼，只會白白浪費金錢。必須結合您專屬的<strong>個人生命密碼</strong>與能量頻率，才能精準過濾無謂注數，大幅提高命中率！</p>
+        <p><strong>⚠️ 重要提醒</strong>：買六合彩絕對不能盲目亂買！如果隨便亂買「盲門死角」號碼，只會白白浪費金錢。必須結合您專屬的<strong>個人生命密碼</strong>與能量頻率，先至有系統咁分佈號碼，唔好集中晒喺同一區段！</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -481,6 +529,7 @@ with tab1:
     col_a, col_b, col_c = st.columns([1, 2, 1])
     with col_b:
         if st.button("🎲 立即生成今日免費生命密碼號碼", use_container_width=True):
+            ga4_event("generate_numbers")
             random.seed(str(free_birthday) + str(date.today()))
             free_numbers = sorted(random.sample(range(1, 50), 6))
             st.success(f"🎯 依據您的生命密碼（{free_birthday}）推算出的免費基礎號碼：**{free_numbers}**")
@@ -511,9 +560,9 @@ with tab1:
         <ul style="font-size: 15px; color: #2d3748; line-height: 1.8;">
             <li>🎯 <strong>17 注全號覆蓋排陣 ＋ 過往組合篩選</strong>：自動幫你分佈低／中／高段字頭（共 17 注、$170，涵蓋 1–49 號），結合個人生命密碼與今日日期鎖定，並剔除已開出相同組合，VIP 完整解鎖全部 17 注！</li>
             <li>🔍 <strong>【震撼殺手鐧】心水號碼歷史大數據回測機</strong>：親自驗證你手頭上那組號碼過去究竟中過幾多次頭、二、三獎，拒絕盲目執著！</li>
-            <li>🧬 <strong>生命密碼獨家深度推演</strong>：結合你的真實生辰八字與能量頻率，每期動態防盲門，精準推演 3 組互不撞號的高勝率組合。</li>
-            <li>🔄 <strong>每期實時動態剔除盲門</strong>：全港獨家！每期攪珠後第一時間更新，自動幫你洗走歷史盲門死角，避開高風險陷阱。</li>
-            <li>📊 <strong>AI 核心大數據走勢矩陣</strong>：結合最新冷熱門走勢與靈數模型，大幅提升命中率。</li>
+            <li>🧬 <strong>生命密碼獨家深度推演</strong>：結合你的真實生辰八字與能量頻率，每期動態防盲門，生成 3 組互不撞號嘅參考組合。</li>
+            <li>🔄 <strong>每期實時動態剔除盲門</strong>：每期攪珠後更新數據，幫你避開過往相同組合。</li>
+            <li>📊 <strong>AI 核心大數據走勢矩陣</strong>：結合最新冷熱門走勢與靈數模型，做冷熱門數據參考。</li>
             <li>🤝 <strong>智慧合買與分帳管理系統</strong>：與同事、老友記夾份買彩票？系統自動幫你計好每人認購份數同應付金額，清楚無爭拗！</li>
         </ul>
     </div>
@@ -546,7 +595,7 @@ with tab1:
     else:
         st.markdown("""
         <div style="text-align: center; margin: 25px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" style="font-size: 20px; padding: 16px 36px;">
+            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 20px; padding: 16px 36px;">
                 💎 立即解鎖生命密碼導航與全部 VIP 功能（僅需 HK$48/月）
             </a>
             <p style="color: #718096; font-size: 13px; margin-top: 8px;">🔒 Stripe 官方加密結帳，隨時可自主取消訂閱，一杯咖啡錢換取專業數據導航！</p>
@@ -636,7 +685,7 @@ with tab2:
                             </p>
                             <hr style="border-top: 1px dashed #cbd5e0; margin: 10px 0;">
                             <p style="font-size: 14px; color: #742a2a;">
-                                💡 <strong>AI 數據拆解報告</strong>：系統已精準讀取歷史 CSV 檔案，此為該組號碼在歷史上真實命中的獎項統計！
+                                💡 <strong>AI 數據拆解報告</strong>：系統已讀取歷史 CSV 檔案，此為該組號碼在歷史上真實命中的獎項統計！
                             </p>
                         </div>
                         """, unsafe_allow_html=True)
@@ -665,14 +714,14 @@ with tab2:
         # --- VIP 核心功能 1：生命密碼推演 (以今日日期鎖定) ---
         st.markdown("""
         <div class="section-card">
-            <h3>🧬 1. 生命密碼獨家深度推演（提高命中率・動態防盲門）</h3>
-            <p>結合您的生日頻率與最新一期更新的開彩矩陣，即時生成 3 組互相不撞號的高勝率精準組合：</p>
+            <h3>🧬 1. 生命密碼獨家深度推演（參考組合生成）</h3>
+            <p>結合您的生日頻率與最新一期更新的開彩矩陣，即時生成 3 組互相不撞號的參考組合：</p>
         </div>
         """, unsafe_allow_html=True)
 
         pick_count = st.selectbox("🎯 請選擇您心儀的組合字數：", [6, 7, 8, 9, 10], index=0, key="vip_pick_count")
 
-        if st.button("✨ 立即依最新資料庫與生命密碼生成 3 組高勝率組合", use_container_width=True, key="btn_life_code"):
+        if st.button("✨ 立即依最新資料庫與生命密碼生成 3 組參考組合", use_container_width=True, key="btn_life_code"):
             # 🌟 鎖定今日日期 + 生日，確保今日之內多次點擊結果完全一致
             seed_str = str(vip_birthday) + str(pick_count) + str(date.today())
             random.seed(seed_str)
@@ -723,7 +772,7 @@ with tab2:
         st.markdown("""
         <div class="section-card">
             <h3>🧭 3. 個人幸運方位、時間與地點導航</h3>
-            <p>知道買邊個號碼之餘，更要配合天時、地利、人和才能發揮最大命中率：</p>
+            <p>知道買邊個號碼之餘，更要配合天時、地利、人和娛樂參考：</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -846,12 +895,29 @@ with tab2:
             """, unsafe_allow_html=True)
 
     else:
+        st.markdown("### 🔐 已付款會員：電郵驗證解鎖")
+        st.write("輸入你付款時用嘅電郵，系統會查核 Stripe 訂閱狀態，有效訂閱即刻解鎖全部 17 注同 VIP 功能。")
+        vip_email = st.text_input("付款電郵", key="vip_email_input", placeholder="you@example.com")
+        if st.button("驗證並解鎖 VIP", key="btn_verify_vip"):
+            if not vip_email or "@" not in vip_email:
+                st.warning("請輸入正確電郵地址。")
+            else:
+                status, msg = check_stripe_subscription(vip_email.strip().lower())
+                if status == "active":
+                    st.session_state.is_vip = True
+                    st.success("✅ 驗證成功，VIP 已解鎖！")
+                    st.rerun()
+                elif status == "not_configured":
+                    st.info(msg)
+                else:
+                    st.error(msg)
+        st.markdown("---")
         st.markdown("""
         <div class="vip-card">
             <h1 style="margin-bottom: 10px;">💎 解鎖 AI 智能六合彩 VIP</h1>
             <p style="font-size: 16px; margin-bottom: 10px;">
                 <strong>🔥【獨家重磅功能】17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 歷史大數據回測機！</strong><br>
-                解鎖其餘 7 條隨時中頭獎注項，即時檢驗心水號碼歷史中獎次數，更送你今日限定發光開運穿搭 BONUS！
+                解鎖其餘 7 注，即時檢驗心水號碼歷史中獎次數，更送你今日限定發光開運穿搭 BONUS！
             </p>
             <h2 style="color: #d93838; margin-top: 5px;">💰 僅需 HK$48 / 月</h2>
         </div>
@@ -859,7 +925,7 @@ with tab2:
 
         st.markdown("""
         <div style="text-align: center; margin: 30px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn">
+            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}">
                 💳 立即線上信用卡升級 VIP（$48/月・解鎖全套 17 注與全部 VIP 功能）
             </a>
             <p style="color: #777777; font-size: 13px; margin-top: 10px;">🔒 由 Stripe 官方安全加密提供支援，隨時可取消訂閱</p>
@@ -875,16 +941,18 @@ with tab3:
     </div>
     """, unsafe_allow_html=True)
 
-    col_x, col_y, col_z = st.columns([1, 2, 1])
-    with col_y:
-        st.markdown("""
-        <div style="text-align: center; margin-top: 20px;">
-            <a href="https://dashboard.stripe.com/" target="_blank" style="background-color: #f0f2f6; color: #333333; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; border: 1px solid #d0d7de; display: inline-block;">
-                🔗 前往 Stripe 帳戶與訂閱管理中心
-            </a>
-        </div>
-        """, unsafe_allow_html=True)
+    if STRIPE_CUSTOMER_PORTAL_URL:
+        st.markdown(f'<div style="text-align: center; margin-top: 20px;"><a href="{STRIPE_CUSTOMER_PORTAL_URL}" target="_blank" style="background-color: #f0f2f6; color: #333333; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; border: 1px solid #d0d7de; display: inline-block;">🔗 前往 Stripe 顧客管理中心（取消訂閱）</a></div>', unsafe_allow_html=True)
+    st.markdown(f"""
+    <div class="section-card">
+        <h3>取消訂閱</h3>
+        <p>你可以隨時取消 VIP 訂閱，取消後可用至當期完結。方法：用付款電郵登入 Stripe 顧客管理中心取消；或電郵聯絡我哋代為處理：<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>（請用付款電郵寄出，並註明「取消 VIP 訂閱」）。</p>
+        <h3>服務條款・退款・私隱（摘要）</h3>
+        <p>本服務提供號碼排陣同歷史數據參考，屬娛樂資訊，不保證中獎，投注決定同風險由用戶自行承擔。VIP 為按月訂閱（HK$48/月），可隨時取消；已開始嘅訂閱期一般不設退款，如有重覆扣款等異常請聯絡我哋跟進。出生日期只用於即時生成排陣，唔會儲存或出售；付款電郵只用於驗證訂閱狀態。18 歲以下人士不得使用投注相關服務，請理性投注，量力而為。</p>
+        <p>聯絡：<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
+    </div>
+    """, unsafe_allow_html=True)
 
 # 頁尾資訊
 st.markdown("---")
-st.markdown("<p style='text-align: center; color: gray; font-size: 12px;'>© 2026 AI Lotto Nav. All rights reserved. 僅供娛樂與數據參考，請理性投注。</p>", unsafe_allow_html=True)
+st.markdown("<p style='text-align: center; color: gray; font-size: 12px;'>© 2026 MASTER LOTTO AI. All rights reserved. 僅供娛樂與數據參考，不保證中獎。18 歲以下人士不得投注，請理性投注。聯絡：lotto.admin.hk@gmail.com</p>", unsafe_allow_html=True)
