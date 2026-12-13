@@ -88,7 +88,7 @@ def check_stripe_subscription(email):
 # 1. 頁面基本設定與 SEO / Favicon / Google Tag 注入
 # ==========================================
 st.set_page_config(
-    page_title="六合彩金多寶 17 注全號覆蓋排陣 | AI 生命密碼與歷史回測",
+    page_title="MASTER LOTTO AI | 六合彩 17 注全號覆蓋排陣・生命密碼・歷史回測",
     page_icon="logo.png",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -97,9 +97,9 @@ st.set_page_config(
 # 🌟 全面強化 SEO Meta 標籤、Google Search Console 驗證、Google Ads 追蹤代碼及 Open Graph 社交分享預覽
 st.markdown("""
 <meta name="google-site-verification" content="nbbI0OAcsp83w065H9PjLBf959kRLFx4kK16f1KJhfI" />
-<meta name="description" content="迎接六合彩金多寶！17 注全號覆蓋排陣（17注買齊所有號碼分佈）結合個人生命密碼、剔除過往相同組合及歷史大數據回測，幫你排好 17 注唔使再頭痛。">
-<meta name="keywords" content="六合彩金多寶, 17 注全號覆蓋排陣, 17注買齊所有號碼, 六合彩生命密碼, AI六合彩預測, 六合彩歷史回測, 剔除過往號碼, HK$48 VIP">
-<meta name="author" content="AI Master Lotto">
+<meta name="description" content="迎接六合彩金多寶！17 注全號覆蓋排陣（17注買齊所有號碼分佈）結合個人生命密碼、剔除過往相同組合及歷史回測，幫你排好 17 注唔使再頭痛。">
+<meta name="keywords" content="六合彩金多寶, 17 注全號覆蓋排陣, 17注買齊所有號碼, MASTER LOTTO AI, 六合彩生命密碼, 六合彩歷史回測, 剔除過往號碼, HK$48 VIP">
+<meta name="author" content="MASTER LOTTO AI">
 
 <!-- Open Graph / Social Media Sharing Tags (Facebook, WhatsApp 預覽優化) -->
 <meta property="og:title" content="六合彩金多寶 17 注全號覆蓋排陣 | AI 生命密碼與歷史回測">
@@ -111,9 +111,9 @@ st.markdown("""
 {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  "name": "六合彩金多寶 17 注全號覆蓋排陣 AI 導航",
+  "name": "MASTER LOTTO AI",
   "url": "https://ai-masterlotto.streamlit.app",
-  "description": "結合 17 注全號覆蓋排陣、六合彩金多寶策略、個人生命密碼與歷史大數據回測的號碼導航系統。"
+  "description": "結合 17 注全號覆蓋排陣、六合彩金多寶策略、個人生命密碼與歷史回測的號碼導航系統。"
 }
 </script>
 
@@ -524,6 +524,73 @@ def render_group_buy_calculator(key_prefix):
     c2.metric("每人 VIP 分攤（每月）", f"${vip_per_person:.1f}")
     c3.metric("每人合共（首期連 VIP）", f"${bet_per_person + vip_per_person:.1f}")
     st.caption("合購分帳同派彩分配請事前同夾份朋友講清楚；本系統只提供排陣同計算參考，唔保證中獎。")
+    invite_text = (
+        f"我哋夾份買六合彩 17 注全號覆蓋排陣好唔好？17 注每期 $170，{people} 人夾份每人約 ${bet_per_person:.1f}，"
+        f"VIP 月費分攤每人 ${vip_per_person:.1f}（7 日免費試用，隨時取消）。"
+        "入嚟睇免費頭 5 注同合購計算：https://aimasterlotto.com （排陣只供參考，唔保證中獎，理性投注）"
+    )
+    st.markdown("**📣 拉朋友一齊夾：一鍵複製邀請訊息，貼去 WhatsApp 群**")
+    render_copy_box(invite_text, "📋 一鍵複製合購邀請訊息")
+    wa_url = "https://wa.me/?text=" + urllib.parse.quote(invite_text)
+    st.markdown(f"[💬 用 WhatsApp 分享合購邀請]({wa_url})")
+
+
+
+def render_free_backtest_once():
+    """免費版心水號碼回測：每 session 免費查 1 組，查完提示升級 VIP 無限次。"""
+    st.markdown("""
+    <div class="section-card" style="background: #fffaf0 !important; border: 2px solid #dd6b20;">
+        <h3 style="color: #c05621 !important; margin-top: 0;">🔍 心水號碼歷史回測（免費查 1 組）</h3>
+        <p style="line-height: 1.7;">你買開嗰 <strong>6 個心水號碼</strong>，過去喺歷史開彩入面中過幾多次獎？免費版每人可查 <strong>1 組</strong>，即刻對照過往開彩紀錄，逐個獎級話你知。獎級按香港賽馬會規則（四獎中4＋特別、五獎中4、六獎中3＋特別、七獎中3）。回測只係歷史統計，唔代表將來，唔保證中獎。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    saved = st.session_state.get("free_backtest_result")
+    if saved:
+        st.markdown(saved, unsafe_allow_html=True)
+        st.info("免費回測已用完。想再查其他組合、睇齊完整 17 注排陣同 17 注自動對獎，可以升級 VIP（7 日免費試用，隨時取消，試用期內唔收費）。")
+        st.markdown(
+            f'<div style="text-align: center; margin: 12px 0 20px 0;"><a href="{STRIPE_PAYMENT_LINK}" target="_blank" class="pay-btn">💎 升級 VIP 無限次回測（HK$48/月・7 日免費試用）</a></div>',
+            unsafe_allow_html=True,
+        )
+        return
+    cols = st.columns(3)
+    picks = []
+    defaults = [9, 25, 26, 28, 44, 45]
+    for i in range(6):
+        with cols[i % 3]:
+            picks.append(st.number_input(f"心水號碼 {i+1}", min_value=1, max_value=49,
+                                         value=defaults[i], key=f"free_pick_{i+1}"))
+    if st.button("🔍 免費查一次（限 1 組）", use_container_width=True, key="btn_free_backtest"):
+        if len(set(picks)) < 6:
+            st.error("⚠️ 請確保 6 個心水號碼完全不重複！")
+            return
+        rows = load_draw_rows()
+        if not rows:
+            st.warning("⚠️ 歷史開彩數據暫時未能讀取，請稍後再試（今次唔計免費次數）。")
+            return
+        counts = {}
+        pick_set = set(int(n) for n in picks)
+        for row in rows:
+            matched = len(pick_set & set(row["balls"]))
+            label = prize_label(matched, row["extra"] in pick_set)
+            if label != "未中獎":
+                counts[label] = counts.get(label, 0) + 1
+        order = ["頭獎", "二獎", "三獎", "四獎", "五獎", "六獎", "七獎"]
+        desc = {"頭獎": "中6", "二獎": "中5＋特別", "三獎": "中5", "四獎": "中4＋特別",
+                "五獎": "中4", "六獎": "中3＋特別", "七獎": "中3"}
+        lines = "<br>".join(
+            f"• <strong>{k}（{desc[k]}）</strong>：<strong>{counts.get(k, 0)}</strong> 次" for k in order
+        )
+        result_html = f"""
+        <div class="lucky-box" style="border-left-color: #dd6b20;">
+            <h4>📊 心水號碼 {sorted(pick_set)} 歷史回測結果（共對照 {len(rows)} 期）：</h4>
+            <p style="font-size: 16px; line-height: 1.8;">{lines}</p>
+            <p style="font-size: 14px;">歷史統計只供參考，唔代表將來表現，唔保證中獎，請理性投注。</p>
+        </div>
+        """
+        st.session_state["free_backtest_result"] = result_html
+        st.session_state["free_backtest_used"] = True
+        st.rerun()
 
 
 def render_reminder_signup(key_prefix):
@@ -771,7 +838,7 @@ with tab1:
     st.markdown("""
     <div class="section-card">
         <h3>🍀 您的個人化生命密碼（免費體驗）</h3>
-        <p><strong>⚠️ 重要提醒</strong>：買六合彩絕對不能盲目亂買！如果隨便亂買「盲門死角」號碼，只會白白浪費金錢。必須結合您專屬的<strong>個人生命密碼</strong>與能量頻率，先至有系統咁分佈號碼，唔好集中晒喺同一區段！</p>
+        <p>用你嘅<strong>個人生命密碼</strong>（出生日期）加今日日期，有系統咁分佈號碼，唔好集中晒喺同一區段。出生日期只用於即時生成排陣，唔會儲存。排陣只供參考，唔保證中獎，請理性投注。</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -804,14 +871,16 @@ with tab1:
     render_track_record()
     render_personal_record()
 
+    render_free_backtest_once()
+
     # --- 核心賣點 ---
     st.markdown("""
     <div class="section-card" style="background: #fffaf0; border: 2px solid #dd6b20;">
         <h3 style="color: #c05621; margin-top: 0;">🔍 停一停！你平時買開嗰 6 個「心水號碼」，究竟過去幾十年幫你中過幾多次獎？</h3>
         <p style="font-size: 16px; color: #2d3748; line-height: 1.6;">
-            好多人買足幾十年六合彩，永遠唔知自己對住嗰組號碼其實係「財神爺」定係「白交學費」！<br>
-            <strong>🔥 VIP 尊貴會員區現已全面解鎖【心水號碼歷史大數據回測機】</strong>：<br>
-            輸入你一直以來的 6 個心水號碼，一鍵秒速翻查過往多年歷史開彩數據！親自驗證它究竟中過幾多次<strong>頭獎、二獎、三獎、四獎或五獎</strong>，徹底揭開你與幸運之神的真正距離！
+            上面免費查咗 1 組之後，想查埋其他心水組合？<br>
+            <strong>VIP 會員可無限次使用【心水號碼歷史回測機】</strong>：<br>
+            輸入唔同嘅 6 個心水號碼，翻查過往歷史開彩紀錄，睇下每組中過幾多次<strong>頭獎至七獎</strong>，用真實歷史統計做參考。
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -819,17 +888,20 @@ with tab1:
     # --- VIP 特點 ---
     st.markdown("""
     <div class="warning-box" style="background: #fff5f5; border-left: 5px solid #e53e3e; padding: 18px; border-radius: 8px;">
-        <h3 style="color: #c53030; margin-top: 0;">⚠️ 為什麼你必須馬上成為 VIP？（拒絕盲買，拒絕將錢掉落鹹水海！）</h3>
+        <h3 style="color: #c53030; margin-top: 0;">💎 VIP 有咩功能？（HK$48/月・7 日免費試用・隨時取消）</h3>
         <p style="font-size: 15px; color: #2d3748;">
-            出面求其買一個電腦飛都要 $10、$20，但盲目亂買只會陷入<strong>「盲門死角」</strong>。解鎖 VIP，運用你的<strong>生命密碼</strong>作為最強導航：
+            免費版睇頭 5 注、免費查 1 組心水號碼；VIP 解鎖完整排陣同全部進階功能：
         </p>
         <ul style="font-size: 15px; color: #2d3748; line-height: 1.8;">
             <li>🎯 <strong>17 注全號覆蓋排陣 ＋ 過往組合篩選</strong>：自動幫你分佈低／中／高段字頭（共 17 注、$170，涵蓋 1–49 號），結合個人生命密碼與今日日期鎖定，並剔除已開出相同組合，VIP 完整解鎖全部 17 注！</li>
-            <li>🔍 <strong>【震撼殺手鐧】心水號碼歷史大數據回測機</strong>：親自驗證你手頭上那組號碼過去究竟中過幾多次頭、二、三獎，拒絕盲目執著！</li>
-            <li>🧬 <strong>生命密碼獨家深度推演</strong>：結合你的真實生辰八字與能量頻率，每期動態防盲門，生成 3 組互不撞號嘅參考組合。</li>
-            <li>🔄 <strong>每期實時動態剔除盲門</strong>：每期攪珠後更新數據，幫你避開過往相同組合。</li>
-            <li>📊 <strong>AI 核心大數據走勢矩陣</strong>：結合最新冷熱門走勢與靈數模型，做冷熱門數據參考。</li>
-            <li>🤝 <strong>智慧合買與分帳管理系統</strong>：與同事、老友記夾份買彩票？系統自動幫你計好每人認購份數同應付金額，清楚無爭拗！</li>
+            <li>🔍 <strong>心水號碼歷史回測機</strong>：無限次查唔同組合過去中過幾多次各個獎級（免費版限查 1 組）。</li>
+            <li>🧬 <strong>生命密碼深度推演</strong>：按你嘅出生日期同今日日期，生成 3 組互不撞號嘅參考組合。</li>
+            <li>✅ <strong>17 注自動對獎</strong>：開彩後一次過對齊全部 17 注，逐注顯示獎級。</li>
+            <li>🔄 <strong>剔除過往相同組合</strong>：比對歷史開彩紀錄，避開完全重覆嘅舊組合。</li>
+            <li>📊 <strong>AI 生命密碼推演</strong>：按出生日期同今日日期推演一組參考號碼＋特別號（娛樂參考，唔保證中獎）。</li>
+            <li>🧭 <strong>幸運方位／投注站／時段導航</strong>：每日娛樂參考指引。</li>
+            <li>🤝 <strong>合買分帳管理</strong>：與同事、朋友夾份時，計好每人認購份數同應付金額，清楚無爭拗。</li>
+            <li>🎨 <strong>開運顏色穿搭指引</strong>：明日幸運顏色參考（娛樂性質）。</li>
         </ul>
     </div>
     """, unsafe_allow_html=True)
@@ -837,9 +909,9 @@ with tab1:
     # --- 動態發光特效的今日限定 BONUS 預告 ---
     st.markdown("""
     <div class="bonus-glow-card">
-        <h3 style="margin-top: 0;">🎁 ✨ 【今日限定 BONUS】明日專屬個人幸運顏色與穿搭指引</h3>
+        <h3 style="margin-top: 0;">🎁 ✨ 【VIP BONUS】明日幸運顏色與穿搭指引（娛樂參考）</h3>
         <p style="font-size: 15px; line-height: 1.6; margin-bottom: 0;">
-            <strong>🔥 獨家附贈彩蛋</strong>：今日登記成為 VIP，額外即時解鎖專屬個人開運幸運色批算！男士女士唔使再為「明天返工著咩衫」頭痛，一秒決定好最旺財氣嘅穿搭，全方位催旺你的橫財磁場！
+            VIP 額外附送明日開運顏色同穿搭參考，唔使再為「明天返工著咩衫」頭痛（娛樂參考）。
         </p>
     </div>
     """, unsafe_allow_html=True)
@@ -851,7 +923,7 @@ with tab1:
             <h3 style="color: #2c7a7b; margin-top: 0;">🎉 恭喜您！您的 VIP 尊貴會員資格已成功啟動！</h3>
             <p style="font-size: 16px; color: #2d3748; margin-bottom: 15px;">
                 <strong>✨ 專屬提示</strong>：您的生命密碼與歷史回測權限已全數開通。<br>
-                ⚠️ <em>溫馨提示：本帳戶與您的個人生命磁場深度綁定，請切勿將帳號借予他人使用，以免個人財運與能量外洩！</em>
+                溫馨提示：請勿將帳號借予他人使用。
             </p>
             <p style="font-size: 15px; color: #2b6cb0; font-weight: bold;">
                 👉 請直接點擊上方分頁標籤：【💎 VIP 尊貴會員專區】開始使用！
@@ -877,16 +949,16 @@ with tab2:
         st.markdown("""
         <div style="background: #fffaf0; border-left: 5px solid #dd6b20; padding: 12px 15px; margin-bottom: 20px; border-radius: 4px;">
             <p style="font-size: 14px; color: #c05621; margin: 0;">
-                🛡️ <strong>能量保護提示</strong>：本系統之生命密碼與您的個人生辰磁場實時對應。<strong>請勿將帳號或預測結果隨意外借他人</strong>，以免個人運勢與財氣磁場分散外洩。祝您期期中大獎！
+                溫馨提示：請勿將帳號借予他人使用。所有排陣同推演只供參考，唔保證中獎，請理性投注。
             </p>
         </div>
         """, unsafe_allow_html=True)
 
-        # --- VIP 殺手鐧 1：心水號碼歷史真實回測機 (讀取 CSV) ---
+        # --- VIP 功能 1：心水號碼歷史回測機 (讀取 CSV) ---
         st.markdown("""
         <div class="section-card" style="background: #fffaf0 !important; border-color: #dd6b20;">
-            <h3 style="color: #c05621 !important;">🔍 【VIP 獨家重磅】心水號碼歷史大數據回測機 (真實 CSV 引擎)</h3>
-            <p style="color: #222222 !important;">輸入你一直以來的 <strong>6 個心水號碼</strong>，系統將即時讀取過往全部歷史開彩數據進行真實對對碰！驗證它究竟中過幾多次頭、二、三、四、五獎！</p>
+            <h3 style="color: #c05621 !important;">🔍 心水號碼歷史回測機（VIP 無限次）</h3>
+            <p style="color: #222222 !important;">輸入你嘅 <strong>6 個心水號碼</strong>，系統對照過往歷史開彩紀錄，話你知中過幾多次頭獎至七獎。獎級按香港賽馬會規則（四獎中4＋特別、五獎中4、六獎中3＋特別、七獎中3）。</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -903,7 +975,7 @@ with tab2:
 
         user_pick = [num1, num2, num3, num4, num5, num6]
 
-        if st.button("🚀 執行歷史數據對對碰與深度回測", use_container_width=True, key="btn_check_history"):
+        if st.button("🔍 執行心水號碼歷史回測", use_container_width=True, key="btn_check_history"):
             if len(set(user_pick)) < 6:
                 st.error("⚠️ 請確保輸入的 6 個號碼完全不重複！")
             else:
@@ -913,7 +985,7 @@ with tab2:
                 if os.path.exists(csv_file):
                     try:
                         df = pd.read_csv(csv_file)
-                        win_1, win_2, win_3, win_4, win_5 = 0, 0, 0, 0, 0
+                        win_1, win_2, win_3, win_4, win_5, win_6, win_7 = 0, 0, 0, 0, 0, 0, 0
                         
                         for idx, row in df.iterrows():
                             try:
@@ -932,26 +1004,32 @@ with tab2:
                                     win_2 += 1
                                 elif matched_count == 5:
                                     win_3 += 1
-                                elif matched_count == 4:
+                                elif matched_count == 4 and has_special:
                                     win_4 += 1
-                                elif matched_count == 3:
+                                elif matched_count == 4:
                                     win_5 += 1
+                                elif matched_count == 3 and has_special:
+                                    win_6 += 1
+                                elif matched_count == 3:
+                                    win_7 += 1
                             except:
                                 continue
                         
                         st.markdown(f"""
                         <div class="lucky-box" style="border-left-color: #dd6b20;">
-                            <h4>📊 您的心水號碼組合【 {sorted(list(user_pick_set))} 】真實歷史大數據回測結果：</h4>
+                            <h4>📊 心水號碼組合【 {sorted(list(user_pick_set))} 】歷史回測結果：</h4>
                             <p style="font-size: 16px; line-height: 1.8;">
-                                • 🥇 <strong>頭獎 (6字全中)</strong>：<strong>{win_1}</strong> 次<br>
-                                • 🥈 <strong>二獎 (5.5字)</strong>：<strong>{win_2}</strong> 次<br>
-                                • 🥉 <strong>三獎 (中 5 個字)</strong>：<strong>{win_3}</strong> 次<br>
-                                • 🏅 <strong>四獎 (中 4 個字)</strong>：<strong>{win_4}</strong> 次<br>
-                                • 🎟️ <strong>五獎 (中 3 個字)</strong>：<strong>{win_5}</strong> 次
+                                • 🥇 <strong>頭獎 (中 6 個)</strong>：<strong>{win_1}</strong> 次<br>
+                                • 🥈 <strong>二獎 (中 5 個＋特別號碼)</strong>：<strong>{win_2}</strong> 次<br>
+                                • 🥉 <strong>三獎 (中 5 個)</strong>：<strong>{win_3}</strong> 次<br>
+                                • 🏅 <strong>四獎 (中 4 個＋特別號碼)</strong>：<strong>{win_4}</strong> 次<br>
+                                • 🎟️ <strong>五獎 (中 4 個)</strong>：<strong>{win_5}</strong> 次<br>
+                                • 🎟️ <strong>六獎 (中 3 個＋特別號碼)</strong>：<strong>{win_6}</strong> 次<br>
+                                • 🎟️ <strong>七獎 (中 3 個)</strong>：<strong>{win_7}</strong> 次
                             </p>
                             <hr style="border-top: 1px dashed #cbd5e0; margin: 10px 0;">
                             <p style="font-size: 14px; color: #742a2a;">
-                                💡 <strong>AI 數據拆解報告</strong>：系統已讀取歷史 CSV 檔案，此為該組號碼在歷史上真實命中的獎項統計！
+                                歷史統計只供參考，唔代表將來表現，唔保證中獎，請理性投注。
                             </p>
                         </div>
                         """, unsafe_allow_html=True)
@@ -966,7 +1044,7 @@ with tab2:
         st.markdown("""
         <div class="section-card" style="background: #fdf6e2 !important; border-color: #d69e2e;">
             <h3 style="color: #b7791f !important;">🔑 【核心設定】請輸入您的真實出生日期（生命密碼引擎）</h3>
-            <p style="color: #222222 !important;"><strong>注意</strong>：以下所有的生命密碼推演、AI 大數據運算及 17 注全號覆蓋排陣，全部都是結合<strong>「每期最新更新的資料庫」</strong>並即時根據您輸入的生辰推算出來的！請務必核對準確。</p>
+            <p style="color: #222222 !important;">以下生命密碼推演同 17 注全號覆蓋排陣，係按你輸入嘅出生日期同今日日期即時生成；出生日期只用於生成排陣，唔會儲存。請核對日期準確。</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -980,14 +1058,14 @@ with tab2:
         # --- VIP 核心功能 1：生命密碼推演 (以今日日期鎖定) ---
         st.markdown("""
         <div class="section-card">
-            <h3>🧬 1. 生命密碼獨家深度推演（參考組合生成）</h3>
-            <p>結合您的生日頻率與最新一期更新的開彩矩陣，即時生成 3 組互相不撞號的參考組合：</p>
+            <h3>🧬 1. 生命密碼深度推演（參考組合生成）</h3>
+            <p>按你嘅出生日期同今日日期，生成 3 組互相不撞號嘅參考組合（娛樂參考，唔保證中獎）：</p>
         </div>
         """, unsafe_allow_html=True)
 
         pick_count = st.selectbox("🎯 請選擇您心儀的組合字數：", [6, 7, 8, 9, 10], index=0, key="vip_pick_count")
 
-        if st.button("✨ 立即依最新資料庫與生命密碼生成 3 組參考組合", use_container_width=True, key="btn_life_code"):
+        if st.button("✨ 按生命密碼生成 3 組參考組合", use_container_width=True, key="btn_life_code"):
             # 🌟 鎖定今日日期 + 生日，確保今日之內多次點擊結果完全一致
             seed_str = str(vip_birthday) + str(pick_count) + str(date.today())
             random.seed(seed_str)
@@ -1008,19 +1086,19 @@ with tab2:
                 </p>
             </div>
             """, unsafe_allow_html=True)
-            st.info("💡 提示：今日磁場已鎖定，期號數據同步最新。")
+            st.info("💡 提示：今日結果已鎖定，今日內再撳結果一樣。")
 
         st.markdown("---")
 
-        # --- VIP 核心功能 2：AI 大數據運算結果 (以今日日期鎖定) ---
+        # --- VIP 核心功能 2：AI 生命密碼推演 (以今日日期鎖定) ---
         st.markdown("""
         <div class="section-card">
-            <h3>📊 2. AI 核心大數據運算結果</h3>
-            <p>結合當期最新冷熱走勢與您的生命密碼靈數模型，徹底避開盲買陷阱：</p>
+            <h3>📊 2. AI 生命密碼推演</h3>
+            <p>按你嘅出生日期同今日日期推演一組參考號碼＋特別號。呢個係生命密碼推演，唔係冷熱數據預測，唔保證中獎：</p>
         </div>
         """, unsafe_allow_html=True)
 
-        if st.button("🚀 執行 AI 深度趨勢運算", use_container_width=True, key="btn_ai_calc"):
+        if st.button("✨ 執行 AI 生命密碼推演", use_container_width=True, key="btn_ai_calc"):
             # 🌟 鎖定今日日期 + 生日，確保今日之內 AI 預測號碼恆常不變
             ai_seed = str(vip_birthday).replace("-", "") + str(date.today()).replace("-", "") + "ai_core"
             random.seed(ai_seed)
@@ -1029,8 +1107,8 @@ with tab2:
             ai_extra = random.randint(1, 49)
             
             st.balloons()
-            st.success(f"🎯 **AI 核心預測號碼（今日鎖定版）**：{ai_main} ＋ 特別號：【**{ai_extra}**】")
-            st.write(f"📈 **個人化回測評語**：今日（{date.today()}）已為生辰 **{vip_birthday}** 的您鎖定專屬運勢矩陣，今日內重整或再按結果完全一致。")
+            st.success(f"🎯 **AI 生命密碼推演號碼（今日鎖定版）**：{ai_main} ＋ 特別號：【**{ai_extra}**】")
+            st.write(f"今日（{date.today()}）按出生日期 **{vip_birthday}** 推演，今日內重整或再按結果完全一致。只供娛樂參考，唔保證中獎。")
 
         st.markdown("---")
 
@@ -1038,7 +1116,7 @@ with tab2:
         st.markdown("""
         <div class="section-card">
             <h3>🧭 3. 個人幸運方位、時間與地點導航</h3>
-            <p>知道買邊個號碼之餘，更要配合天時、地利、人和娛樂參考：</p>
+            <p>方位、投注站同時段都係娛樂參考，唔影響攪珠結果：</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -1047,11 +1125,11 @@ with tab2:
         rng_nav = random.Random(nav_seed)
 
         directions = [
-            ("正南方（南離宮）", "主貴人與突發靈感，利正財與偏財氣場"),
-            ("正北方（北坎宮）", "主思路清晰，利冷門號碼過濾與大局觀"),
-            ("正東方（東震宮）", "主動力與衝勁，利快速決策與靈感爆發"),
-            ("西北方（乾金位）", "主權威與大財氣，利合買團隊領軍下注"),
-            ("西南方（坤土位）", "主穩陣聚財，利長線心水號碼追蹤")
+            ("正南方（南離宮）", "娛樂參考：今日方位建議"),
+            ("正北方（北坎宮）", "娛樂參考：今日方位建議"),
+            ("正東方（東震宮）", "娛樂參考：今日方位建議"),
+            ("西北方（乾金位）", "娛樂參考：今日方位建議"),
+            ("西南方（坤土位）", "娛樂參考：今日方位建議")
         ]
         
         home_spots = [
@@ -1070,10 +1148,10 @@ with tab2:
         ]
 
         time_slots = [
-            "下午 15:15 至 17:00（申時金水相生，財氣最旺）",
-            "下午 13:00 至 14:30（未時土金相生，決策精準）",
-            "晚上 19:30 至 21:00（戌時財庫大開，下注最佳時機）",
-            "上午 10:00 至 11:30（巳時朝氣蓬勃，靈感最高昂）"
+            "下午 15:15 至 17:00（娛樂參考時段）",
+            "下午 13:00 至 14:30（娛樂參考時段）",
+            "晚上 19:30 至 21:00（娛樂參考時段）",
+            "上午 10:00 至 11:30（娛樂參考時段）"
         ]
 
         chosen_dir, dir_desc = rng_nav.choice(directions)
@@ -1086,8 +1164,8 @@ with tab2:
 | :--- | :--- |
 | 🌟 **今日吉利方位** | **{chosen_dir}** — {dir_desc} |
 | 🏠 **屋企下注吉位** | 建議在 **{chosen_home}** 打開手機進行網上投注 |
-| 🏢 **推薦香港投注站** | **{chosen_shop}**（今日能量場與您最契合） |
-| ⏰ **最佳黃金時段** | **{chosen_time}**（切勿錯過今日黃金時段） |
+| 🏢 **推薦香港投注站** | **{chosen_shop}**（娛樂參考） |
+| ⏰ **最佳黃金時段** | **{chosen_time}** |
         """, unsafe_allow_html=True)
 
         st.markdown("---")
@@ -1131,9 +1209,9 @@ with tab2:
         # --- 壓軸獨立拆出：有吸睛發光特效的今日限定 BONUS ---
         st.markdown("""
         <div class="bonus-glow-card">
-            <h3 style="margin-top: 0;">🎁 ✨ 【今日限定 BONUS】明日專屬個人幸運顏色與穿搭指引</h3>
+            <h3 style="margin-top: 0;">🎁 ✨ 【VIP BONUS】明日幸運顏色與穿搭指引（娛樂參考）</h3>
             <p style="margin-bottom: 12px; line-height: 1.6;">
-                作為今日成為 VIP 的額外驚喜加碼！男士女士唔使再為「明天著咩衫」頭痛，系統一秒幫您決定好最夾的開運穿搭，全方位旺財氣：
+                VIP 額外附送：唔使再為「明天著咩衫」頭痛，系統幫您揀明日開運顏色參考（娛樂性質）：
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -1142,20 +1220,20 @@ with tab2:
         if st.button("✨ 一秒解決煩惱：生成【明天】專屬開運顏色與服飾", use_container_width=True, key="btn_lucky_color"):
             random.seed(str(vip_birthday) + str(tomorrow_date))
             color_pool = [
-                ("墨綠色 / 森林綠", "主正財與事業突破，特別適合開會、談生意或返工穿着，氣場十足"),
-                ("珍珠白 / 米灰色", "主貴人相助、化解小人，百搭得黎令思緒保持清晰冷靜"),
-                ("寶藍色 / 深海藍", "增強直覺與靈感，對挑選號碼、日常決策極有幫助，低調而專業"),
-                ("香檳金 / 暖卡其", "極強的吸金磁場，有利財運與橫財氣場凝聚，出街顯得精神奕奕"),
-                ("紫紅色 / 暗朱紅色", "提升個人氣場與自信，增強突發好運與桃花貴人嘅機率")
+                ("墨綠色 / 森林綠", "沉穩大方，特別適合開會或返工穿着"),
+                ("珍珠白 / 米灰色", "百搭清爽，令人感覺整潔冷靜"),
+                ("寶藍色 / 深海藍", "低調專業，適合日常決策場合"),
+                ("香檳金 / 暖卡其", "暖色調顯得精神奕奕，適合日常返工穿着"),
+                ("紫紅色 / 暗朱紅色", "顏色鮮明，令人感覺自信有精神")
             ]
             chosen_color, color_meaning = random.choice(color_pool)
             st.markdown(f"""
             <div class="lucky-box" style="border-left-color: #319795;">
-                <h4>🌟 您的【{tomorrow_date.strftime('%Y-%m-%d')}（明天）】一石二鳥催運穿搭指南：</h4>
+                <h4>🌟 您的【{tomorrow_date.strftime('%Y-%m-%d')}（明天）】開運顏色穿搭指南（娛樂參考）：</h4>
                 <p style="font-size: 16px; line-height: 1.6;">
                     • 🎯 <strong>明天開運主色調</strong>: <span style="color: #2b6cb0; font-weight: bold; font-size: 18px;">{chosen_color}</span><br>
-                    • 👔 <strong>穿搭建議</strong>: 唔使再頭痛！上衣/外套直接揀呢個色系，今晚準備好，明天出門返工直接吸財兼吸貴人！<br>
-                    • 📈 <strong>雙效磁場</strong>: {color_meaning}
+                    • 👔 <strong>穿搭建議</strong>: 唔使再頭痛！上衣/外套直接揀呢個色系，今晚準備好，明天出門返工精神奕奕出門！<br>
+                    • 📈 <strong>顏色感覺</strong>: {color_meaning}
                 </p>
             </div>
             """, unsafe_allow_html=True)
@@ -1180,10 +1258,10 @@ with tab2:
         st.markdown("---")
         st.markdown("""
         <div class="vip-card">
-            <h1 style="margin-bottom: 10px;">💎 解鎖 AI 智能六合彩 VIP</h1>
+            <h1 style="margin-bottom: 10px;">💎 MASTER LOTTO AI VIP</h1>
             <p style="font-size: 16px; margin-bottom: 10px;">
-                <strong>🔥【獨家重磅功能】17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 歷史大數據回測機！</strong><br>
-                解鎖其餘 12 注，即時檢驗心水號碼歷史中獎次數，更送你今日限定發光開運穿搭 BONUS！
+                <strong>17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 心水號碼歷史回測</strong><br>
+                解鎖其餘 12 注、無限次回測、17 注自動對獎、3 組深度推演、幸運導航、合買分帳同開運穿搭。7 日免費試用，隨時取消。
             </p>
             <h2 style="color: #d93838; margin-top: 5px;">💰 僅需 HK$48 / 月</h2>
         </div>
@@ -1213,6 +1291,10 @@ with tab3:
     <div class="section-card">
         <h3>取消訂閱</h3>
         <p>你可以隨時取消 VIP 訂閱，取消後可用至當期完結。方法：用付款電郵登入 Stripe 顧客管理中心取消；或電郵聯絡我哋代為處理：<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>（請用付款電郵寄出，並註明「取消 VIP 訂閱」）。</p>
+        <h3>常見問題</h3>
+        <p><strong>7 日免費試用取消收唔收費？</strong>試用期內取消唔收費，試用完先開始收 HK$48/月。</p>
+        <p><strong>合購點分錢？</strong>17 注每期 $170，4 人夾份每人約 $42.5，VIP 分攤每人 $12；派彩分配請事前同朋友講清楚。</p>
+        <p><strong>出生日期點處理？</strong>只用於即時生成排陣，唔會儲存或出售。</p>
         <h3>服務條款・退款・私隱（摘要）</h3>
         <p>本服務提供號碼排陣同歷史數據參考，屬娛樂資訊，不保證中獎，投注決定同風險由用戶自行承擔。VIP 為按月訂閱（HK$48/月），可隨時取消；已開始嘅訂閱期一般不設退款，如有重覆扣款等異常請聯絡我哋跟進。出生日期只用於即時生成排陣，唔會儲存或出售；付款電郵只用於驗證訂閱狀態。18 歲以下人士不得使用投注相關服務，請理性投注，量力而為。</p>
         <p>聯絡：<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></p>
