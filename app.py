@@ -313,19 +313,18 @@ if not st.session_state.get("_ga4_app_open_sent"):
     st.session_state._ga4_app_open_sent = True
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_historical_draws(csv_path="hkjc_marksix_results.csv"):
-    """讀取歷史開彩 CSV，回傳已開出 6 字組合集合與總期數"""
+    """讀取歷史開彩 CSV（cache 1 小時），回傳已開出 6 字組合集合與總期數。
+    效能：之前冇 cache，每次 rerun 都重讀 4,416 期兼 iterrows，係互動慢嘅主因。"""
     past_combos = set()
     draw_count = 0
     if os.path.exists(csv_path):
         try:
-            df = pd.read_csv(csv_path)
-            for _, row in df.iterrows():
+            df = pd.read_csv(csv_path, usecols=["ball_1", "ball_2", "ball_3", "ball_4", "ball_5", "ball_6"])
+            for row in df.to_numpy():
                 try:
-                    combo = tuple(sorted([
-                        int(row["ball_1"]), int(row["ball_2"]), int(row["ball_3"]),
-                        int(row["ball_4"]), int(row["ball_5"]), int(row["ball_6"])
-                    ]))
+                    combo = tuple(sorted(int(x) for x in row))
                     if len(combo) == 6:
                         past_combos.add(combo)
                         draw_count += 1
@@ -386,6 +385,16 @@ def generate_17_bets_by_bday_and_date(bday_value, target_date, past_combos):
     return bets
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def generate_17_bets_cached(bday_iso, target_iso):
+    """17 注生成 cache：同一生命密碼＋同一日結果固定，唔使每次 rerun 重新生成。
+    用日期字串做 key，避免將 4,416 期組合 set 拎去 hash。"""
+    past_combos, _ = load_historical_draws("hkjc_marksix_results.csv")
+    return generate_17_bets_by_bday_and_date(
+        date.fromisoformat(bday_iso), date.fromisoformat(target_iso), past_combos
+    )
+
+
 def build_copy_text(visible_bets, bday_value, target_date, is_vip_user):
     """整理成方便喺手機抄注或貼去群組夾份分帳嘅純文字"""
     header = f"【六合彩金多寶｜{target_date}｜生命密碼 {bday_value}】17 注全號覆蓋排陣整理\n"
@@ -419,7 +428,7 @@ def prize_label(matched_count, has_special):
     return "未中獎"
 
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_draw_rows(csv_path="hkjc_marksix_results.csv"):
     """讀歷史攪珠 CSV，回傳由新至舊排序嘅 list（draw_id / draw_date / balls / extra）。"""
     rows = []
@@ -427,16 +436,17 @@ def load_draw_rows(csv_path="hkjc_marksix_results.csv"):
         return rows
     try:
         df = pd.read_csv(csv_path)
-        for _, row in df.iterrows():
+        ball_cols = [df[f"ball_{i}"].tolist() for i in range(1, 7)]
+        extras = df["extra_ball"].tolist()
+        dates = df["draw_date"].tolist() if "draw_date" in df.columns else [""] * len(df)
+        ids = df["draw_id"].tolist() if "draw_id" in df.columns else [""] * len(df)
+        for b1, b2, b3, b4, b5, b6, extra, draw_date, draw_id in zip(*ball_cols, extras, dates, ids):
             try:
-                balls = sorted(int(row[f"ball_{i}"]) for i in range(1, 7))
-                extra = int(row["extra_ball"])
-                draw_date = str(row.get("draw_date", ""))[:10]
                 rows.append({
-                    "draw_id": str(row.get("draw_id", "")),
-                    "draw_date": draw_date,
-                    "balls": balls,
-                    "extra": extra,
+                    "draw_id": str(draw_id),
+                    "draw_date": str(draw_date)[:10],
+                    "balls": sorted((int(b1), int(b2), int(b3), int(b4), int(b5), int(b6))),
+                    "extra": int(extra),
                 })
             except Exception:
                 continue
@@ -633,6 +643,27 @@ def render_reminder_signup(key_prefix):
         st.caption("📣 Telegram 提醒頻道即將推出，敬請留意。")
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def compute_track_record_stats():
+    """往績 30 期回測 cache：之前每次 rerun 都重新生成 30 期 x 17 注再對獎。"""
+    rows = load_draw_rows()[:30]
+    prize_counts = {}
+    winning_bets = 0
+    total_bets = 0
+    for row in rows:
+        try:
+            draw_day = date.fromisoformat(row["draw_date"])
+        except Exception:
+            continue
+        bets = generate_17_bets_cached("1985-06-15", str(draw_day))
+        for _idx, _nums, _matched, _special, label in check_bets_against_draw(bets, row["balls"], row["extra"]):
+            total_bets += 1
+            if label != "未中獎":
+                winning_bets += 1
+                prize_counts[label] = prize_counts.get(label, 0) + 1
+    return {"prize_counts": prize_counts, "winning_bets": winning_bets, "total_bets": total_bets}
+
+
 def render_track_record():
     """往績透明：最近 30 期，以固定示範生命密碼＋每期日期生成 17 注做回測統計。"""
     rows = load_draw_rows()[:30]
@@ -645,21 +676,10 @@ def render_track_record():
     if len(rows) < 30:
         st.info("數據更新中：歷史攪珠數據未齊 30 期，齊備後會顯示回測統計。")
         return
-    past_combos_set, _ = load_historical_draws("hkjc_marksix_results.csv")
-    prize_counts = {}
-    winning_bets = 0
-    total_bets = 0
-    for row in rows:
-        try:
-            draw_day = date.fromisoformat(row["draw_date"])
-        except Exception:
-            continue
-        bets = generate_17_bets_by_bday_and_date(date(1985, 6, 15), draw_day, past_combos_set)
-        for _idx, _nums, _matched, _special, label in check_bets_against_draw(bets, row["balls"], row["extra"]):
-            total_bets += 1
-            if label != "未中獎":
-                winning_bets += 1
-                prize_counts[label] = prize_counts.get(label, 0) + 1
+    _stats = compute_track_record_stats()
+    prize_counts = _stats["prize_counts"]
+    winning_bets = _stats["winning_bets"]
+    total_bets = _stats["total_bets"]
     c1, c2, c3 = st.columns(3)
     c1.metric("回測期數", f"{len(rows)} 期")
     c2.metric("總注數", f"{total_bets} 注")
@@ -746,8 +766,8 @@ def render_copy_box(copy_text, btn_label="📋 一鍵複製號碼清單"):
 
 def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main"):
     """一頁過渲染「17 注全號覆蓋排陣」分佈安排、計數、一鍵複製清單與免費/VIP 顯示"""
-    past_combos_set, total_past_draws = load_historical_draws("hkjc_marksix_results.csv")
-    bets_17 = generate_17_bets_by_bday_and_date(bday_value, target_date, past_combos_set)
+    _past_combos_set, total_past_draws = load_historical_draws("hkjc_marksix_results.csv")
+    bets_17 = generate_17_bets_cached(str(bday_value), str(target_date))
     # 個人紀錄（session 內，同一日同一生命密碼只記一次）
     _record_key = f"{target_date}|{bday_value}|{is_vip_user}"
     _seen_keys = st.session_state.setdefault("personal_record_keys", set())
@@ -997,41 +1017,27 @@ with tab2:
                 st.error("⚠️ 請確保輸入的 6 個號碼完全不重複！")
             else:
                 user_pick_set = set(user_pick)
-                csv_file = "hkjc_marksix_results.csv"
-                
-                if os.path.exists(csv_file):
+                rows = load_draw_rows()
+                if rows:
                     try:
-                        df = pd.read_csv(csv_file)
                         win_1, win_2, win_3, win_4, win_5, win_6, win_7 = 0, 0, 0, 0, 0, 0, 0
-                        
-                        for idx, row in df.iterrows():
-                            try:
-                                draw_set = {
-                                    int(row['ball_1']), int(row['ball_2']), int(row['ball_3']),
-                                    int(row['ball_4']), int(row['ball_5']), int(row['ball_6'])
-                                }
-                                special_num = int(row['extra_ball']) if pd.notna(row['extra_ball']) else None
-                                
-                                matched_count = len(user_pick_set.intersection(draw_set))
-                                has_special = special_num in user_pick_set if special_num else False
-                                
-                                if matched_count == 6:
-                                    win_1 += 1
-                                elif matched_count == 5 and has_special:
-                                    win_2 += 1
-                                elif matched_count == 5:
-                                    win_3 += 1
-                                elif matched_count == 4 and has_special:
-                                    win_4 += 1
-                                elif matched_count == 4:
-                                    win_5 += 1
-                                elif matched_count == 3 and has_special:
-                                    win_6 += 1
-                                elif matched_count == 3:
-                                    win_7 += 1
-                            except:
-                                continue
-                        
+                        for row in rows:
+                            matched_count = len(user_pick_set.intersection(row["balls"]))
+                            has_special = row["extra"] in user_pick_set
+                            if matched_count == 6:
+                                win_1 += 1
+                            elif matched_count == 5 and has_special:
+                                win_2 += 1
+                            elif matched_count == 5:
+                                win_3 += 1
+                            elif matched_count == 4 and has_special:
+                                win_4 += 1
+                            elif matched_count == 4:
+                                win_5 += 1
+                            elif matched_count == 3 and has_special:
+                                win_6 += 1
+                            elif matched_count == 3:
+                                win_7 += 1
                         st.markdown(f"""
                         <div class="lucky-box" style="border-left-color: #dd6b20;">
                             <h4>📊 心水號碼組合【 {sorted(list(user_pick_set))} 】歷史回測結果：</h4>
