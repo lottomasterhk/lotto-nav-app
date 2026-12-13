@@ -11,7 +11,7 @@ import urllib.parse
 
 # ===== 設定常數（Terry 之後填）=====
 GA4_MEASUREMENT_ID = "G-JE3VLZDS0B"  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
-STRIPE_PAYMENT_LINK = "https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00"
+STRIPE_PAYMENT_LINK = "https://buy.stripe.com/00w6oG4ILdO87mlgA65Vu02"
 STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal 後填連結
 CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認
 BRAND_NAME = "MASTER LOTTO AI"
@@ -735,12 +735,12 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
 
         st.markdown("""
         <div style="text-align: center; margin: 16px 0 24px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 18px; padding: 14px 28px;">
+            <a href="https://buy.stripe.com/00w6oG4ILdO87mlgA65Vu02" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 18px; padding: 14px 28px;">
                 💎 立即升級 VIP（HK$48/月）解鎖其餘 12 注
             </a>
         </div>
         """, unsafe_allow_html=True)
-        st.caption("🎁 7 日免費試用即將推出，敬請留意（試用正式推出前，升級即按 HK$48/月收費，可隨時取消）。")
+        st.caption("🎁 7 日免費試用：試用期內免費，之後 HK$48/月，可隨時取消。")
 
     # 自動對獎＋合購計算（免費版對頭 5 注，VIP 對全部 17 注）
     visible_bets = bets_17 if is_vip_user else bets_17[:FREE_BET_COUNT]
@@ -861,7 +861,7 @@ with tab1:
     else:
         st.markdown("""
         <div style="text-align: center; margin: 25px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 20px; padding: 16px 36px;">
+            <a href="https://buy.stripe.com/00w6oG4ILdO87mlgA65Vu02" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 20px; padding: 16px 36px;">
                 💎 立即解鎖生命密碼導航與全部 VIP 功能（僅需 HK$48/月）
             </a>
             <p style="color: #718096; font-size: 13px; margin-top: 8px;">🔒 Stripe 官方加密結帳，隨時可自主取消訂閱，一杯咖啡錢換取專業數據導航！</p>
@@ -1191,10 +1191,10 @@ with tab2:
 
         st.markdown("""
         <div style="text-align: center; margin: 30px 0;">
-            <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}">
+            <a href="https://buy.stripe.com/00w6oG4ILdO87mlgA65Vu02" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}">
                 💳 立即線上信用卡升級 VIP（$48/月・解鎖全套 17 注與全部 VIP 功能）
             </a>
-            <p style="color: #777777; font-size: 13px; margin-top: 10px;">🔒 由 Stripe 官方安全加密提供支援，隨時可取消訂閱。🎁 7 日免費試用即將推出（正式推出前升級即按 HK$48/月收費）。🤝 4 人合購：注數每人約 $42.5，VIP 分攤每人 $12/月。</p>
+            <p style="color: #777777; font-size: 13px; margin-top: 10px;">🔒 由 Stripe 官方安全加密提供支援，隨時可取消訂閱。🎁 7 日免費試用，之後 HK$48/月。🤝 4 人合購：注數每人約 $42.5，VIP 分攤每人 $12/月。</p>
         </div>
         """, unsafe_allow_html=True)
 
