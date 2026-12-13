@@ -12,7 +12,7 @@ import urllib.parse
 # ===== 設定常數（Terry 之後填）=====
 GA4_MEASUREMENT_ID = "G-JE3VLZDS0B"  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
 STRIPE_PAYMENT_LINK = "https://buy.stripe.com/00w6oG4ILdO87mlgA65Vu02"
-STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal 後填連結
+STRIPE_CUSTOMER_PORTAL_URL = "https://billing.stripe.com/p/login/5kQfZga357pKbCBdnU5Vu00"
 CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認
 BRAND_NAME = "MASTER LOTTO AI"
 FREE_BET_COUNT = 5  # 免費版顯示頭 5 注，其餘 12 注 VIP 解鎖
