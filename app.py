@@ -6,6 +6,8 @@ import os
 import json
 from datetime import date, timedelta
 import requests
+import base64
+import urllib.parse
 
 # ===== 設定常數（Terry 之後填）=====
 GA4_MEASUREMENT_ID = ""  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
@@ -13,6 +15,10 @@ STRIPE_PAYMENT_LINK = "https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00"
 STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal 後填連結
 CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認
 BRAND_NAME = "MASTER LOTTO AI"
+FREE_BET_COUNT = 5  # 免費版顯示頭 5 注，其餘 12 注 VIP 解鎖
+TELEGRAM_CHANNEL_URL = ""  # TODO: Terry 開 Telegram 頻道後填連結
+VIP_MONTHLY_PRICE = 48
+TOTAL_BET_COST = 170  # 17 注 x $10
 
 def ga4_event(event_name):
     """注入 GA4 事件；未填 ID 時唔做任何事。"""
@@ -97,7 +103,7 @@ st.markdown("""
 
 <!-- Open Graph / Social Media Sharing Tags (Facebook, WhatsApp 預覽優化) -->
 <meta property="og:title" content="六合彩金多寶 17 注全號覆蓋排陣 | AI 生命密碼與歷史回測">
-<meta property="og:description" content="17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 剔除過往相同組合！自動幫你分佈計數，免費先睇 10 注，VIP 解鎖其餘 7 注。">
+<meta property="og:description" content="17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 剔除過往相同組合！自動幫你分佈計數，免費先睇 5 注，VIP 解鎖其餘 12 注。">
 <meta property="og:type" content="website">
 
 <!-- Structured Data (JSON-LD) 幫助 Google 蜘蛛更易理解網站結構 -->
@@ -388,8 +394,217 @@ def build_copy_text(visible_bets, bday_value, target_date, is_vip_user):
         nums_str = ", ".join(f"{n:02d}" for n in nums)
         lines.append(f"第{i:02d}注（$10）：{nums_str}")
     if not is_vip_user:
-        lines.append("（免費版顯示頭 10 注；其餘 7 注升級 VIP 即可解鎖）")
+        lines.append("（免費版顯示頭 5 注；其餘 12 注升級 VIP 即可解鎖）")
     return "\n".join(lines)
+
+
+# ===== 對獎 / 合購 / 提醒 / 往績 / 個人紀錄 =====
+
+def prize_label(matched_count, has_special):
+    """六合彩獎級（以香港賽馬會規則為準）：頭6、二5+特別、三5、四4+特別、五4、六3+特別、七3。"""
+    if matched_count == 6:
+        return "頭獎"
+    if matched_count == 5 and has_special:
+        return "二獎"
+    if matched_count == 5:
+        return "三獎"
+    if matched_count == 4 and has_special:
+        return "四獎"
+    if matched_count == 4:
+        return "五獎"
+    if matched_count == 3 and has_special:
+        return "六獎"
+    if matched_count == 3:
+        return "七獎"
+    return "未中獎"
+
+
+@st.cache_data(ttl=3600)
+def load_draw_rows(csv_path="hkjc_marksix_results.csv"):
+    """讀歷史攪珠 CSV，回傳由新至舊排序嘅 list（draw_id / draw_date / balls / extra）。"""
+    rows = []
+    if not os.path.exists(csv_path):
+        return rows
+    try:
+        df = pd.read_csv(csv_path)
+        for _, row in df.iterrows():
+            try:
+                balls = sorted(int(row[f"ball_{i}"]) for i in range(1, 7))
+                extra = int(row["extra_ball"])
+                draw_date = str(row.get("draw_date", ""))[:10]
+                rows.append({
+                    "draw_id": str(row.get("draw_id", "")),
+                    "draw_date": draw_date,
+                    "balls": balls,
+                    "extra": extra,
+                })
+            except Exception:
+                continue
+    except Exception:
+        return []
+    rows.sort(key=lambda r: r["draw_date"], reverse=True)
+    return rows
+
+
+def check_bets_against_draw(bets, draw_numbers, special_number):
+    """逐注對獎，回傳 [(注號, 號碼, 中幾多個, 中特別號碼, 獎級), ...]"""
+    draw_set = set(draw_numbers)
+    results = []
+    for idx, nums in enumerate(bets, start=1):
+        matched = len(set(nums) & draw_set)
+        has_special = special_number in nums
+        results.append((idx, list(nums), matched, has_special, prize_label(matched, has_special)))
+    return results
+
+
+def render_prize_checker(bets, key_prefix, is_vip_user):
+    """自動對獎：預填最近一期結果，用戶可改做今期號碼，即時對照已生成注數。"""
+    rows = load_draw_rows()
+    latest = rows[0] if rows else None
+    default_balls = latest["balls"] if latest else [1, 2, 3, 4, 5, 6]
+    default_extra = latest["extra"] if latest else 7
+
+    st.markdown("""
+    <div class="section-card" style="background: #f0fff4 !important; border: 2px solid #38a169;">
+        <h3 style="color: #2f855a !important; margin-top: 0;">✅ 自動對獎（唔使自己逐注對）</h3>
+        <p style="line-height: 1.7;">入今期攪珠嘅 <strong>6 個號碼＋特別號碼</strong>，系統即刻對照你上面生成嘅注數，話你知每注中幾多個、對應邊個獎級。獎級按香港賽馬會規則（頭獎中6、二獎中5＋特別、三獎中5、四獎中4＋特別、五獎中4、六獎中3＋特別、七獎中3）；派彩金額以馬會公佈為準。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    if latest:
+        st.caption(f"已預填最近一期結果作示範：{latest['draw_date']}（期號 {latest['draw_id']}）號碼 {latest['balls']} ＋ 特別號碼 {latest['extra']}。今期開彩後改返今期號碼再撳對獎。")
+    if not is_vip_user:
+        st.caption(f"免費版對獎範圍：已解鎖嘅頭 {FREE_BET_COUNT} 注。升級 VIP 可一次過對齊全部 17 注。")
+
+    cols = st.columns(7)
+    draw_inputs = []
+    for i in range(6):
+        with cols[i]:
+            draw_inputs.append(st.number_input(f"號碼{i+1}", min_value=1, max_value=49,
+                                               value=int(default_balls[i]), key=f"{key_prefix}_draw_{i}"))
+    with cols[6]:
+        special_input = st.number_input("特別號碼", min_value=1, max_value=49,
+                                        value=int(default_extra), key=f"{key_prefix}_draw_extra")
+
+    if st.button("🔍 即刻對獎", use_container_width=True, key=f"{key_prefix}_btn_prize_check"):
+        if len(set(draw_inputs)) < 6:
+            st.error("⚠️ 6 個攪珠號碼唔可以重覆，請檢查。")
+        elif special_input in draw_inputs:
+            st.error("⚠️ 特別號碼唔可以同 6 個攪珠號碼重覆，請檢查。")
+        else:
+            results = check_bets_against_draw(bets, draw_inputs, int(special_input))
+            wins = [r for r in results if r[4] != "未中獎"]
+            st.markdown(f"**攪珠號碼：{sorted(draw_inputs)} ＋ 特別號碼 {int(special_input)}**")
+            if wins:
+                st.success(f"🎉 恭喜！{len(results)} 注入面有 {len(wins)} 注中獎（派彩金額以馬會公佈為準）。")
+            else:
+                st.info(f"今次 {len(results)} 注未有中獎注項。下期再接再厲，請理性投注。")
+            for idx, nums, matched, has_special, label in results:
+                mark = "🏆" if label != "未中獎" else "・"
+                special_txt = "＋特別號碼" if has_special else ""
+                st.markdown(f"{mark} 第 {idx:02d} 注 {nums}：中 {matched} 個{special_txt} → **{label}**")
+            st.session_state[f"{key_prefix}_last_check_summary"] = (
+                f"對獎 {sorted(draw_inputs)}+{int(special_input)}：{len(results)} 注，{len(wins)} 注中獎"
+                + (f"（{', '.join('第%02d注%s' % (r[0], r[4]) for r in wins)}）" if wins else "")
+            )
+
+
+def render_group_buy_calculator(key_prefix):
+    """合購計算器：17 注 $170 + VIP $48/月，人數越多每人越平。"""
+    st.markdown("""
+    <div class="section-card" style="background: #fffaf0 !important; border: 2px solid #dd6b20;">
+        <h3 style="color: #c05621 !important; margin-top: 0;">🤝 合購最抵：4 人夾份，每人注數成本約 $42.5</h3>
+        <p style="line-height: 1.7;">17 注全號覆蓋每期注數成本 <strong>$170</strong>。一個人買晒貴，夾埋朋友同事就唔同：<strong>4 人合購每人約 $42.5</strong> 就買齊全號覆蓋排陣，連 VIP 月費分攤都係每人 $12。拉動下面人數即刻計俾你睇。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    people = st.slider("合購人數", min_value=1, max_value=10, value=4, key=f"{key_prefix}_group_people")
+    bet_per_person = TOTAL_BET_COST / people
+    vip_per_person = VIP_MONTHLY_PRICE / people
+    c1, c2, c3 = st.columns(3)
+    c1.metric("每人注數成本（每期）", f"${bet_per_person:.1f}")
+    c2.metric("每人 VIP 分攤（每月）", f"${vip_per_person:.1f}")
+    c3.metric("每人合共（首期連 VIP）", f"${bet_per_person + vip_per_person:.1f}")
+    st.caption("合購分帳同派彩分配請事前同夾份朋友講清楚；本系統只提供排陣同計算參考，唔保證中獎。")
+
+
+def render_reminder_signup(key_prefix):
+    """每期提醒訂閱：mailto 最簡版（唔假裝入資料庫）＋ Telegram 頻道預留。"""
+    st.markdown("""
+    <div class="section-card" style="background: #ebf8ff !important; border: 2px solid #2b6cb0;">
+        <h3 style="color: #2b6cb0 !important; margin-top: 0;">🔔 每期攪珠提醒（唔好錯過金多寶）</h3>
+        <p style="line-height: 1.7;">訂閱後，每期攪珠前提醒你生成今期排陣、開彩後提醒你入嚟自動對獎。填電郵再撳下面按鈕，會開啟你嘅郵件 app 寄一封訂閱電郵俾我哋（本頁唔會將你電郵存入資料庫）。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    reminder_email = st.text_input("你的電郵", key=f"{key_prefix}_reminder_email", placeholder="you@example.com")
+    subject = urllib.parse.quote("訂閱攪珠提醒")
+    body = urllib.parse.quote(f"你好，我想訂閱 MASTER LOTTO AI 每期攪珠提醒。我的電郵：{reminder_email or '（請填寫）'}")
+    st.markdown(
+        f'<div style="text-align: center; margin: 10px 0 16px 0;">'
+        f'<a href="mailto:{CONTACT_EMAIL}?subject={subject}&body={body}" class="pay-btn" style="background-color: #2b6cb0;">'
+        f'📧 用電郵訂閱攪珠提醒</a></div>',
+        unsafe_allow_html=True,
+    )
+    if TELEGRAM_CHANNEL_URL:
+        st.markdown(f"📣 或者加入 Telegram 頻道收提醒：[{TELEGRAM_CHANNEL_URL}]({TELEGRAM_CHANNEL_URL})")
+    else:
+        st.caption("📣 Telegram 提醒頻道即將推出，敬請留意。")
+
+
+def render_track_record():
+    """往績透明：最近 30 期，以固定示範生命密碼＋每期日期生成 17 注做回測統計。"""
+    rows = load_draw_rows()[:30]
+    st.markdown("""
+    <div class="section-card">
+        <h3 style="margin-top: 0;">📊 往績透明：最近 30 期排陣回測</h3>
+        <p style="line-height: 1.7;">統計方法講清楚：用<strong>固定示範生命密碼（1985-06-15，即免費版預設）＋每期攪珠日期</strong>，按同一套 17 注排陣邏輯生成注數，再對照該期真實攪珠結果。呢個係回測模擬，唔係過去真實推介紀錄；過去表現唔代表將來，唔保證中獎。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    if len(rows) < 30:
+        st.info("數據更新中：歷史攪珠數據未齊 30 期，齊備後會顯示回測統計。")
+        return
+    past_combos_set, _ = load_historical_draws("hkjc_marksix_results.csv")
+    prize_counts = {}
+    winning_bets = 0
+    total_bets = 0
+    for row in rows:
+        try:
+            draw_day = date.fromisoformat(row["draw_date"])
+        except Exception:
+            continue
+        bets = generate_17_bets_by_bday_and_date(date(1985, 6, 15), draw_day, past_combos_set)
+        for _idx, _nums, _matched, _special, label in check_bets_against_draw(bets, row["balls"], row["extra"]):
+            total_bets += 1
+            if label != "未中獎":
+                winning_bets += 1
+                prize_counts[label] = prize_counts.get(label, 0) + 1
+    c1, c2, c3 = st.columns(3)
+    c1.metric("回測期數", f"{len(rows)} 期")
+    c2.metric("總注數", f"{total_bets} 注")
+    c3.metric("中獎注數（七獎或以上）", f"{winning_bets} 注")
+    if prize_counts:
+        order = ["頭獎", "二獎", "三獎", "四獎", "五獎", "六獎", "七獎"]
+        st.markdown("**獎級分佈：** " + "｜".join(f"{k} {prize_counts[k]} 注" for k in order if k in prize_counts))
+    else:
+        st.markdown("**獎級分佈：** 最近 30 期回測未有中獎注項。")
+    st.caption(f"回測範圍：{rows[-1]['draw_date']} 至 {rows[0]['draw_date']}。每期 17 注成本 $170，30 期合共 ${30 * TOTAL_BET_COST}。派彩金額以馬會公佈為準；回測只供參考，唔保證將來中獎，請理性投注。")
+
+
+def render_personal_record():
+    """個人紀錄（session 內）：今次生成同對獎摘要。"""
+    records = st.session_state.get("personal_records", [])
+    st.markdown("""
+    <div class="section-card">
+        <h3 style="margin-top: 0;">🗂️ 我的紀錄（今次瀏覽）</h3>
+        <p style="line-height: 1.7;">以下係今次瀏覽嘅生成同對獎摘要，只存喺你今次 session，關閉瀏覽器就會清除，唔會上載儲存。</p>
+    </div>
+    """, unsafe_allow_html=True)
+    if not records:
+        st.caption("暫時未有紀錄。生成排陣或對獎之後，摘要會顯示喺呢度。")
+    for rec in records[-5:]:
+        st.markdown(f"・{rec}")
+    for k in ("tab1_last_check_summary", "tab2_last_check_summary"):
+        if st.session_state.get(k):
+            st.markdown(f"・{st.session_state[k]}")
+
 
 
 def render_copy_box(copy_text, btn_label="📋 一鍵複製號碼清單"):
@@ -449,6 +664,14 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
     """一頁過渲染「17 注全號覆蓋排陣」分佈安排、計數、一鍵複製清單與免費/VIP 顯示"""
     past_combos_set, total_past_draws = load_historical_draws("hkjc_marksix_results.csv")
     bets_17 = generate_17_bets_by_bday_and_date(bday_value, target_date, past_combos_set)
+    # 個人紀錄（session 內，同一日同一生命密碼只記一次）
+    _record_key = f"{target_date}|{bday_value}|{is_vip_user}"
+    _seen_keys = st.session_state.setdefault("personal_record_keys", set())
+    if _record_key not in _seen_keys:
+        _seen_keys.add(_record_key)
+        st.session_state.setdefault("personal_records", []).append(
+            f"{target_date} 生成 17 注排陣（{'VIP 完整版' if is_vip_user else '免費版頭 5 注'}，生命密碼 {bday_value}）"
+        )
     covered_all_49 = sorted({num for row in bets_17 for num in row})
 
     st.markdown("""
@@ -470,7 +693,7 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
     c_m1, c_m2, c_m3 = st.columns(3)
     c_m1.metric("總注數／預算", "17 注 / $170")
     c_m2.metric("涵蓋號碼數目", f"{len(covered_all_49)} / 49 號")
-    c_m3.metric("今日解鎖進度", "17 / 17 注" if is_vip_user else "10 / 17 注（7 注待解鎖）")
+    c_m3.metric("今日解鎖進度", "17 / 17 注" if is_vip_user else "5 / 17 注（12 注待解鎖）")
 
     if total_past_draws > 0:
         st.caption(f"✅ 已比對 {total_past_draws} 期過往開彩紀錄，並已按生命密碼（{bday_value}）及今日日期（{target_date}）鎖定今日 17 注。")
@@ -491,21 +714,21 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
         vip_copy_str = build_copy_text(bets_17, bday_value, target_date, True)
         render_copy_box(vip_copy_str, "📋 一鍵複製全部 17 注清單")
     else:
-        st.info("🎁 免費試看頭 **10 注**（已幫你排好分佈，今日生命密碼鎖定版）：")
-        for idx_b in range(10):
+        st.info("🎁 免費試看頭 **5 注**（已幫你排好分佈，今日生命密碼鎖定版）：")
+        for idx_b in range(FREE_BET_COUNT):
             zone_txt = get_zone_label(idx_b + 1)
             st.markdown(
                 f'<div class="bet-row-card">第 {idx_b+1:02d} 注（$10｜{zone_txt}）：{bets_17[idx_b]}</div>',
                 unsafe_allow_html=True
             )
-        free_copy_str = build_copy_text(bets_17[:10], bday_value, target_date, False)
-        render_copy_box(free_copy_str, "📋 一鍵複製已解鎖 10 注清單")
+        free_copy_str = build_copy_text(bets_17[:FREE_BET_COUNT], bday_value, target_date, False)
+        render_copy_box(free_copy_str, "📋 一鍵複製已解鎖 5 注清單")
 
         st.markdown("""
         <div class="locked-bet-card">
-            <h4 style="color: #c05621; margin-top: 0;">🔒 仲有最後 7 注（第 11–17 注・高段字頭＋全盤補位區）未解鎖！</h4>
+            <h4 style="color: #c05621; margin-top: 0;">🔒 仲有 12 注（第 06–17 注・中高段字頭＋全盤補位區）未解鎖！</h4>
             <p style="font-size: 15px; line-height: 1.65; margin-bottom: 0;">
-                <strong>呢 7 注係成個排陣嘅尾段分佈。</strong>齊 17 注先至完整覆蓋 1–49 號。立即升級成為 <strong>VIP 尊貴會員（僅需 HK$48/月）</strong>，即刻一次過拎齊全部 17 注，再加埋「心水號碼歷史回測機」同「每日幸運導航」，期期有系統跟住買！
+                <strong>呢 12 注係成個排陣嘅中尾段分佈。</strong>齊 17 注先至完整覆蓋 1–49 號。立即升級成為 <strong>VIP 尊貴會員（僅需 HK$48/月）</strong>，即刻一次過拎齊全部 17 注，再加埋自動對獎全注檢查、「心水號碼歷史回測機」同「每日幸運導航」，期期有系統跟住買！4 人合購分攤 VIP 每人只係 $12/月。
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -513,10 +736,16 @@ def render_17_bets_module(bday_value, target_date, is_vip_user, key_prefix="main
         st.markdown("""
         <div style="text-align: center; margin: 16px 0 24px 0;">
             <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}" style="font-size: 18px; padding: 14px 28px;">
-                💎 立即升級 VIP（HK$48/月）解鎖其餘 7 注
+                💎 立即升級 VIP（HK$48/月）解鎖其餘 12 注
             </a>
         </div>
         """, unsafe_allow_html=True)
+        st.caption("🎁 7 日免費試用即將推出，敬請留意（試用正式推出前，升級即按 HK$48/月收費，可隨時取消）。")
+
+    # 自動對獎＋合購計算（免費版對頭 5 注，VIP 對全部 17 注）
+    visible_bets = bets_17 if is_vip_user else bets_17[:FREE_BET_COUNT]
+    render_prize_checker(visible_bets, key_prefix, is_vip_user)
+    render_group_buy_calculator(key_prefix)
 
 
 # ==========================================
@@ -530,7 +759,7 @@ st.markdown('<div class="main-title">🔮 六合彩金多寶・17 注全號覆�
 st.markdown('<div class="sub-title">17 注全號覆蓋排陣 ＋ 個人【生命密碼】分析 ＋ 歷史回測，自動幫你分佈計數，幫您有系統咁分佈號碼</div>', unsafe_allow_html=True)
 st.markdown("""
 <div class="hero-badge-box">
-    <strong>🏆 迎接六合彩金多寶！唔使再頭痛 17 注點樣分佈！</strong>系統自動按 <strong>低／中／高段字頭</strong> 排好 <strong>17 注（共 $170，涵蓋 1–49 號）</strong>，結合<strong>個人生命密碼</strong>及<strong>剔除過往相同組合</strong>，免費先睇 10 注，<strong>VIP（HK$48/月）</strong>解鎖其餘 7 注！
+    <strong>🏆 迎接六合彩金多寶！唔使再頭痛 17 注點樣分佈！</strong>系統自動按 <strong>低／中／高段字頭</strong> 排好 <strong>17 注（共 $170，涵蓋 1–49 號）</strong>，結合<strong>個人生命密碼</strong>及<strong>剔除過往相同組合</strong>，免費先睇 5 注，<strong>VIP（HK$48/月）</strong>解鎖其餘 12 注！
 </div>
 """, unsafe_allow_html=True)
 
@@ -546,9 +775,19 @@ with tab1:
     </div>
     """, unsafe_allow_html=True)
 
+    # 書籤參數：?p= 係出生日期嘅編碼（唔係加密，唔好分享連結俾人）
+    _default_bday = date(1985, 6, 15)
+    try:
+        _p = st.query_params.get("p", "")
+        if _p:
+            _default_bday = date.fromisoformat(base64.urlsafe_b64decode(_p.encode()).decode())
+    except Exception:
+        pass
     col1, col2 = st.columns([2, 1])
     with col1:
-        free_birthday = st.date_input("🎂 請填寫您的【真實出生日期】：", value=date(1985, 6, 15), key="free_bday")
+        free_birthday = st.date_input("🎂 請填寫您的【真實出生日期】：", value=_default_bday, key="free_bday")
+    _bookmark_code = base64.urlsafe_b64encode(str(free_birthday).encode()).decode()
+    st.caption(f"🔖 書籤連結（下次入嚟自動填返生命密碼）：https://ai-masterlotto.streamlit.app/?p={_bookmark_code} —— 連結入面係編碼咗嘅出生日期，唔係加密，請勿分享俾其他人。")
         
     col_a, col_b, col_c = st.columns([1, 2, 1])
     with col_b:
@@ -559,8 +798,11 @@ with tab1:
             st.success(f"🎯 依據您的生命密碼（{free_birthday}）推算出的免費基礎號碼：**{free_numbers}**")
             st.info("💡 提示：此為基礎隨機運算號碼。若要解鎖「生命密碼多組深度推演」與「心水號碼歷史回測機」，請升級 VIP！")
 
-    # --- 一頁過加入：17 注全號覆蓋排陣（免費看 10 注，VIP 解鎖其餘 7 注） ---
+    # --- 一頁過加入：17 注全號覆蓋排陣（免費看 5 注，VIP 解鎖其餘 12 注） ---
     render_17_bets_module(free_birthday, date.today(), st.session_state.is_vip, key_prefix="tab1")
+    render_reminder_signup("tab1")
+    render_track_record()
+    render_personal_record()
 
     # --- 核心賣點 ---
     st.markdown("""
@@ -941,7 +1183,7 @@ with tab2:
             <h1 style="margin-bottom: 10px;">💎 解鎖 AI 智能六合彩 VIP</h1>
             <p style="font-size: 16px; margin-bottom: 10px;">
                 <strong>🔥【獨家重磅功能】17 注全號覆蓋排陣 ＋ 個人生命密碼 ＋ 歷史大數據回測機！</strong><br>
-                解鎖其餘 7 注，即時檢驗心水號碼歷史中獎次數，更送你今日限定發光開運穿搭 BONUS！
+                解鎖其餘 12 注，即時檢驗心水號碼歷史中獎次數，更送你今日限定發光開運穿搭 BONUS！
             </p>
             <h2 style="color: #d93838; margin-top: 5px;">💰 僅需 HK$48 / 月</h2>
         </div>
@@ -952,7 +1194,7 @@ with tab2:
             <a href="https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00" target="_blank" class="pay-btn" onclick="if(window.gtag){gtag('event','click_upgrade');gtag('event','begin_checkout');}">
                 💳 立即線上信用卡升級 VIP（$48/月・解鎖全套 17 注與全部 VIP 功能）
             </a>
-            <p style="color: #777777; font-size: 13px; margin-top: 10px;">🔒 由 Stripe 官方安全加密提供支援，隨時可取消訂閱</p>
+            <p style="color: #777777; font-size: 13px; margin-top: 10px;">🔒 由 Stripe 官方安全加密提供支援，隨時可取消訂閱。🎁 7 日免費試用即將推出（正式推出前升級即按 HK$48/月收費）。🤝 4 人合購：注數每人約 $42.5，VIP 分攤每人 $12/月。</p>
         </div>
         """, unsafe_allow_html=True)
 
