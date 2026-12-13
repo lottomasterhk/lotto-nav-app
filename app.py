@@ -493,19 +493,31 @@ def render_prize_checker(bets, key_prefix, is_vip_user):
         else:
             results = check_bets_against_draw(bets, draw_inputs, int(special_input))
             wins = [r for r in results if r[4] != "未中獎"]
-            st.markdown(f"**攪珠號碼：{sorted(draw_inputs)} ＋ 特別號碼 {int(special_input)}**")
-            if wins:
-                st.success(f"🎉 恭喜！{len(results)} 注入面有 {len(wins)} 注中獎（派彩金額以馬會公佈為準）。")
-            else:
-                st.info(f"今次 {len(results)} 注未有中獎注項。下期再接再厲，請理性投注。")
-            for idx, nums, matched, has_special, label in results:
-                mark = "🏆" if label != "未中獎" else "・"
-                special_txt = "＋特別號碼" if has_special else ""
-                st.markdown(f"{mark} 第 {idx:02d} 注 {nums}：中 {matched} 個{special_txt} → **{label}**")
+            # 存入 session_state，之後撳其他掣觸發 rerun 都保留顯示
+            st.session_state[f"{key_prefix}_prize_result"] = {
+                "draw": sorted(int(n) for n in draw_inputs),
+                "special": int(special_input),
+                "results": [(int(i), [int(x) for x in nums], int(m), bool(sp), lb)
+                            for i, nums, m, sp, lb in results],
+            }
             st.session_state[f"{key_prefix}_last_check_summary"] = (
                 f"對獎 {sorted(draw_inputs)}+{int(special_input)}：{len(results)} 注，{len(wins)} 注中獎"
                 + (f"（{', '.join('第%02d注%s' % (r[0], r[4]) for r in wins)}）" if wins else "")
             )
+
+    saved_check = st.session_state.get(f"{key_prefix}_prize_result")
+    if saved_check:
+        results = saved_check["results"]
+        wins = [r for r in results if r[4] != "未中獎"]
+        st.markdown(f"**攪珠號碼：{saved_check['draw']} ＋ 特別號碼 {saved_check['special']}**")
+        if wins:
+            st.success(f"🎉 恭喜！{len(results)} 注入面有 {len(wins)} 注中獎（派彩金額以馬會公佈為準）。")
+        else:
+            st.info(f"今次 {len(results)} 注未有中獎注項。下期再接再厲，請理性投注。")
+        for idx, nums, matched, has_special, label in results:
+            mark = "🏆" if label != "未中獎" else "・"
+            special_txt = "＋特別號碼" if has_special else ""
+            st.markdown(f"{mark} 第 {idx:02d} 注 {nums}：中 {matched} 個{special_txt} → **{label}**")
 
 
 def render_group_buy_calculator(key_prefix):
@@ -611,7 +623,12 @@ def render_reminder_signup(key_prefix):
         unsafe_allow_html=True,
     )
     if TELEGRAM_CHANNEL_URL:
-        st.markdown(f"📣 或者加入 Telegram 頻道收提醒：[{TELEGRAM_CHANNEL_URL}]({TELEGRAM_CHANNEL_URL})")
+        st.markdown(
+            f'<div style="text-align: center; margin: 10px 0 16px 0;">'
+            f'<a href="{TELEGRAM_CHANNEL_URL}" target="_blank" rel="noopener" class="pay-btn" '
+            f'style="background-color: #229ed9;">📣 加入 Telegram 頻道收每期提醒</a></div>',
+            unsafe_allow_html=True,
+        )
     else:
         st.caption("📣 Telegram 提醒頻道即將推出，敬請留意。")
 

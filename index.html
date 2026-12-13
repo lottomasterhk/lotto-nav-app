@@ -244,6 +244,10 @@
     table.compare th, table.compare td { border:1px solid var(--border); padding:10px 12px; text-align:left; vertical-align:top; }
     table.compare th { background:#f8fafc; }
     table.compare td.vip { background:#fffaf0; font-weight:600; }
+    .countdown-box { background:#ebf8ff; border:2px solid #2b6cb0; border-radius:12px; padding:16px; margin:18px auto 0; max-width:680px; text-align:center; }
+    .countdown-box .cd-time { font-size:26px; font-weight:800; color:#2b6cb0; }
+    .btn-telegram { background:#229ed9; color:#fff; text-decoration:none; font-weight:700; font-size:16px; padding:14px 26px; border-radius:10px; display:inline-block; }
+    .demo-balls { font-size:20px; font-weight:800; letter-spacing:2px; color:var(--accent); }
     .invite-box { width:100%; min-height:92px; padding:12px; border:1px solid #cbd5e0; border-radius:10px; font-size:15px; line-height:1.6; }
     .bottom-cta {
       text-align: center;
@@ -293,6 +297,34 @@
           📊 睇 17 注分佈邏輯
         </a>
       </div>
+      <div class="countdown-box">
+        <div>⏰ 下一期攪珠倒數（通常星期二、四、六攪珠）</div>
+        <div class="cd-time" id="draw-countdown">計算中…</div>
+        <div id="draw-next" style="color:var(--muted);font-size:14px;"></div>
+        <div style="color:var(--muted);font-size:13px;">攪珠日期同時間以香港賽馬會公佈為準，節日或特別安排可能更改。</div>
+        <div class="cta-group"><a class="btn-telegram" href="https://t.me/masterlottoai" target="_blank" rel="noopener">📣 加入 Telegram 頻道收每期提醒</a></div>
+      </div>
+      <script>
+      (function(){
+        function nextDraw(now){
+          var days=[2,4,6]; // Tue Thu Sat
+          for(var add=0; add<8; add++){
+            var d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+add,21,30,0);
+            if(days.indexOf(d.getDay())>-1 && d>now) return d;
+          }
+        }
+        function pad(n){return (n<10?'0':'')+n;}
+        function tick(){
+          var now=new Date(), target=nextDraw(now), diff=target-now;
+          var dd=Math.floor(diff/86400000), hh=Math.floor(diff%86400000/3600000),
+              mm=Math.floor(diff%3600000/60000), ss=Math.floor(diff%60000/1000);
+          document.getElementById('draw-countdown').textContent=(dd>0?dd+' 日 ':'')+pad(hh)+' 小時 '+pad(mm)+' 分 '+pad(ss)+' 秒';
+          var wk=['日','一','二','三','四','五','六'][target.getDay()];
+          document.getElementById('draw-next').textContent='預計下一期：'+target.getFullYear()+'-'+pad(target.getMonth()+1)+'-'+pad(target.getDate())+'（星期'+wk+'）晚上約 9:30 攪珠';
+        }
+        tick(); setInterval(tick,1000);
+      })();
+      </script>
       <div class="trust-badges">
         <span>🔒 Stripe 安全結帳</span>
         <span>↩️ 隨時取消</span>
@@ -370,7 +402,7 @@
       <p>17 注全號覆蓋每期注數成本 <strong>$170</strong>。4 人合購，每人約 <strong>$42.5</strong> 就買齊全號覆蓋排陣；VIP 月費 HK$48 分攤每人只係 $12。互動系統入面有合購計算器，拉動人數即刻計到每人分攤幾多。</p>
       <ul>
         <li><strong>自動對獎</strong>：開彩後入 6 個號碼＋特別號碼，系統逐注對照話你知中幾多個、邊個獎級，唔使自己對。</li>
-        <li><strong>每期提醒</strong>：訂閱攪珠提醒（<a href="https://t.me/masterlottoai" target="_blank" rel="noopener">Telegram 頻道</a>），攪珠前生成排陣、開彩後入嚟對獎，唔好錯過金多寶。</li>
+        <li><strong>每期提醒</strong>：訂閱攪珠提醒（<a class="btn-telegram" style="padding:6px 14px;font-size:14px;" href="https://t.me/masterlottoai" target="_blank" rel="noopener">📣 Telegram 頻道</a>），攪珠前生成排陣、開彩後入嚟對獎，唔好錯過金多寶。</li>
         <li><strong>往績透明</strong>：互動系統公開最近 30 期排陣回測統計同計算方法，唔作假數字。</li>
         <li><strong>7 日免費試用</strong>：試用期內免費，之後 HK$48/月，可隨時取消。</li>
       </ul>
@@ -395,6 +427,15 @@
         } else { t.select(); document.execCommand('copy'); done(); }
       }
       </script>
+    </section>
+
+    <section class="card">
+      <h2>👀 真實示範：排陣同回測係點樣</h2>
+      <p><strong>示範一注（示範生命密碼 1985-06-15＋2026-12-13 日期生成，第 01 注）：</strong></p>
+      <p class="demo-balls">14、15、18、35、41、47</p>
+      <p>呢個係用免費版預設示範生命密碼、按同互動系統完全相同邏輯生成嘅真實示範注項，唔係推介號碼。你入系統輸入自己出生日期，就會生成屬於你嘅排陣，免費先睇頭 5 注。</p>
+      <p><strong>最近 30 期回測真數字（2026-09-12 至 2026-12-05）：</strong>用固定示範生命密碼（1985-06-15）＋每期攪珠日期生成 17 注，對照該期真實結果，30 期共 510 注，中獎注數（七獎或以上）<strong>6 注</strong>（五獎 1 注、七獎 5 注）。每期 17 注成本 $170，30 期合共 $5,100。呢個係回測模擬，唔係過去真實推介紀錄；數字老實公開，過去表現唔代表將來，唔保證中獎。</p>
+      <div class="cta-group"><a class="btn-primary" href="https://ai-masterlotto.streamlit.app/" target="_blank" rel="noopener noreferrer">🚀 生成我嘅排陣（免費頭 5 注）</a></div>
     </section>
 
     <section class="card">
