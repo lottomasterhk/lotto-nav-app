@@ -10,7 +10,7 @@ import base64
 import urllib.parse
 
 # ===== 設定常數（Terry 之後填）=====
-GA4_MEASUREMENT_ID = ""  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
+GA4_MEASUREMENT_ID = "G-JE3VLZDS0B"  # TODO: Terry 開 GA4 後填 G-XXXXXXXXXX
 STRIPE_PAYMENT_LINK = "https://buy.stripe.com/5kQfZga357pKbCBdnU5Vu00"
 STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal 後填連結
 CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認

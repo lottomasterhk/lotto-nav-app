@@ -29,7 +29,7 @@
     gtag('js', new Date());
     gtag('config', 'AW-18553406259');
     // GA4：Terry 開帳戶後將下面 ID 填入（G-XXXXXXXXXX），填好即自動追蹤
-    var GA4_MEASUREMENT_ID = "";
+    var GA4_MEASUREMENT_ID = "G-JE3VLZDS0B";
     if (GA4_MEASUREMENT_ID) { gtag('config', GA4_MEASUREMENT_ID); gtag('event', 'landing_view'); }
     document.addEventListener('click', function(e){ var a=e.target.closest('a.btn-primary'); if(a && GA4_MEASUREMENT_ID){ gtag('event','cta_click'); } });
   </script>
