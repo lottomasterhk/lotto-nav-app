@@ -16,7 +16,7 @@ STRIPE_CUSTOMER_PORTAL_URL = ""  # TODO: Terry 喺 Stripe 開 Customer Portal �
 CONTACT_EMAIL = "lotto.admin.hk@gmail.com"  # 待 Terry 確認
 BRAND_NAME = "MASTER LOTTO AI"
 FREE_BET_COUNT = 5  # 免費版顯示頭 5 注，其餘 12 注 VIP 解鎖
-TELEGRAM_CHANNEL_URL = ""  # TODO: Terry 開 Telegram 頻道後填連結
+TELEGRAM_CHANNEL_URL = "https://t.me/masterlottoai"
 VIP_MONTHLY_PRICE = 48
 TOTAL_BET_COST = 170  # 17 注 x $10
 
